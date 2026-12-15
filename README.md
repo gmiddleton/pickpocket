@@ -87,11 +87,16 @@ If something fails for you, please open an issue with what the app showed.
 
 ## Install
 
-The APK comes from the GitHub Actions workflow in this repository
-(`.github/workflows/build.yml`): run it from the **Actions** tab and download
-`pickpocket-android-arm64.apk` from the run, or push a tag such as `v1.0.0`
-and it is attached to a release. On the phone, allow installing from your
-browser or file manager. It needs Android 10 or newer for Wi-Fi transfer.
+Download the latest APK on your Android phone:
+
+**<https://github.com/gmiddleton/pickpocket/releases/latest/download/pickpocket-android-arm64.apk>**
+
+Open the downloaded file and allow your browser or file manager to install
+apps when Android asks. Later versions install over the top and keep your
+recordings, the speech model and the pairing. All versions are on the
+[releases page](https://github.com/gmiddleton/pickpocket/releases).
+
+It needs a 64-bit Android phone; Wi-Fi transfer needs Android 10 or newer.
 
 The app was first written for iOS, Windows, macOS and Linux as well. Those
 were set aside to get Android right first; their code is in this

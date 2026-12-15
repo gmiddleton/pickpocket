@@ -1,5 +1,6 @@
-# Tests pickpocket and builds the Android app. Run it from the Actions tab, or
-# push a tag like v1.0.0 to also attach the APK to a GitHub release.
+# Tests pickpocket and builds the Android app. Pushing a tag like v1.0.0
+# publishes a release with the APK attached; running it from the Actions tab
+# makes a test build that is kept for 14 days.
 name: build
 
 on:
@@ -54,7 +55,14 @@ jobs:
         env:
           PICKPOCKET_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
-          flutter build apk --release --target-platform android-arm64
+          # A version tag names the release (v1.2.0 -> 1.2.0). The build
+          # number rises with every run, so each APK installs over the last.
+          name=""
+          case "$GITHUB_REF" in refs/tags/v*) name="${GITHUB_REF_NAME#v}" ;; esac
+          flutter build apk --release --target-platform android-arm64 \
+            --build-number "$GITHUB_RUN_NUMBER" \
+            ${name:+--build-name "$name"} \
+            --dart-define "APP_VERSION=${name:-test build $GITHUB_RUN_NUMBER}"
           mkdir out && cp build/app/outputs/flutter-apk/app-release.apk out/pickpocket-android-arm64.apk
       - uses: actions/upload-artifact@v7
         with:
@@ -65,3 +73,4 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         with:
           files: out/*
+          generate_release_notes: true
