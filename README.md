@@ -5,9 +5,19 @@ into transcripts that say who said what. One small Android app. Everything
 runs on your phone: no account, no cloud, no subscription.
 
 <p>
-  <img src="docs/home.png" width="260" alt="Recording list, one being transcribed">
-  <img src="docs/transcript.png" width="260" alt="Transcript with two speakers">
+  <img src="docs/demo.gif" width="260" alt="Tapping Transcribe, watching progress, then opening the transcript">
 </p>
+
+Transcribing a 34-second, two-person recording and opening the result, in
+real time.
+
+| The list | A transcript | Per-recording menu | Pairing |
+|---|---|---|---|
+| <img src="docs/home.png" width="200" alt="Recording list, one being transcribed"> | <img src="docs/transcript.png" width="200" alt="Transcript with two speakers"> | <img src="docs/menu.png" width="200" alt="Menu with open, share, transcribe again and remove"> | <img src="docs/setup.png" width="200" alt="Set up your Pocket sheet"> |
+
+The pictures were captured from the app's own code running in a phone-sized
+window on a computer, with the real speech models on sample audio. They are
+not from a phone, and no Pocket was connected.
 
 ## What it does
 
