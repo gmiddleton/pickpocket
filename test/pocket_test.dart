@@ -278,6 +278,25 @@ void main() {
       expect(item.saved, isTrue);
     });
 
+    test('a recording running at connect is marked, not offered', () async {
+      late FakePocket pocket;
+      final state = app(
+        () => pocket = FakePocket(key: key)
+          ..recordingLive = true
+          ..add('2026-10-02', '20261002101010', fakeMp3(8000))
+          ..add('2026-10-02', '20261002111111', fakeMp3(100)),
+      )..useSessionKey(key);
+      expect(await state.connect(), isTrue);
+      pocket.say('MCU&RT&20261002111111&00042');
+      await pumpEventQueue();
+      expect(state.pocketRecording, isTrue);
+      final running = state.items.firstWhere(
+        (i) => i.recording.name == '20261002111111',
+      );
+      expect(state.beingRecorded(running), isTrue);
+      expect(state.items.where(state.beingRecorded).length, 1);
+    });
+
     test('a missed stop message does not block downloads', () async {
       late FakePocket pocket;
       final state = app(

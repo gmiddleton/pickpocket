@@ -69,7 +69,7 @@ class PocketClient {
   void _heardLive(bool live) {
     if (live == (recordingName != null)) return;
     Trace.note(live ? 'live audio heard: recording' : 'no live audio: idle');
-    recordingName = live ? '' : null;
+    recordingName = live ? (recordingName ?? '') : null;
     onRecordingChanged?.call();
   }
 
@@ -104,7 +104,12 @@ class PocketClient {
     final messages = splitMessages(ascii.decode(data, allowInvalid: true));
     messages.forEach(Trace.got);
     for (final message in messages) {
-      if (message.startsWith('MCU&STA&')) {
+      if (message.startsWith('MCU&RT&')) {
+        // Sent on connecting while a recording is running: its name and
+        // how many seconds it has run.
+        recordingName = message.split('&')[2].trim();
+        onRecordingChanged?.call();
+      } else if (message.startsWith('MCU&STA&')) {
         recordingName = message.substring('MCU&STA&'.length).trim();
         onRecordingChanged?.call();
       } else if (message == 'MCU&STO') {

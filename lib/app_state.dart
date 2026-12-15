@@ -102,6 +102,16 @@ class AppState extends ChangeNotifier {
   /// Whether the Pocket has said it is recording right now.
   bool get pocketRecording => _client?.recordingName != null;
 
+  /// Whether [item] is the recording the Pocket is making right now. It
+  /// cannot be fetched or deleted until the recording stops.
+  bool beingRecorded(Item item) {
+    final name = _client?.recordingName;
+    if (name == null || !item.onPocket || item.saved) return false;
+    if (name.isNotEmpty) return item.recording.name == name;
+    // Recording, but the Pocket has not said which: it is the newest.
+    return items.where((i) => i.onPocket).firstOrNull == item;
+  }
+
   /// Whether the phone's Bluetooth is switched off, as far as is known.
   bool bluetoothOff = false;
 
@@ -343,12 +353,8 @@ class AppState extends ChangeNotifier {
     } else if (!await connect()) {
       return;
     }
-    final recording = _client?.recordingName;
     for (final item in items.reversed) {
-      if (item.onPocket &&
-          !item.saved &&
-          !item.busy &&
-          (recording == null || item.recording.name != recording)) {
+      if (item.onPocket && !item.saved && !item.busy && !beingRecorded(item)) {
         process(item, transcribeIt: false);
       }
     }

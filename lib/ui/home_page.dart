@@ -133,7 +133,7 @@ class _PocketCard extends StatelessWidget {
                   ' of ${(status.totalMb! / 1024).toStringAsFixed(0)} GB used'
             : null;
         detail = state.pocketRecording
-            ? 'Recording now. Stop it to download.'
+            ? 'Recording now. Stop the recording on the Pocket to download.'
             : [
                 if (status?.battery != null) 'Battery ${status!.battery}%',
                 ?used,
@@ -343,6 +343,7 @@ class _Row extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final done = item.transcript != null;
+    final recordingNow = state.beingRecorded(item);
     final where = [
       describeLength(item.recording.seconds),
       if (item.onPocket) 'On Pocket',
@@ -363,13 +364,19 @@ class _Row extends StatelessWidget {
           LinearProgressIndicator(value: item.progress),
         ],
       );
+    } else if (recordingNow) {
+      subtitle = Text(
+        'Being recorded now',
+        style: TextStyle(color: scheme.primary),
+      );
     } else if (item.error != null) {
       subtitle = Text(item.error!, style: TextStyle(color: scheme.error));
     } else {
       subtitle = Text(where);
     }
 
-    final canFetch = item.saved || (item.onPocket && state.isConnected);
+    final canFetch =
+        !recordingNow && (item.saved || (item.onPocket && state.isConnected));
     return ListTile(
       contentPadding: const EdgeInsets.fromLTRB(20, 4, 4, 4),
       leading: Icon(
