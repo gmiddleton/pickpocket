@@ -22,6 +22,15 @@ is what the app's speech models made of it, mistakes included ("Fallakorf"
 is falukorv, "Cumalin" is Cumberland, "banker" is banger). The names Arthur and Sven were typed
 in with the app's rename feature.
 
+## Built on pocket-libre
+
+pickpocket exists because of
+[pocket-libre](https://github.com/shahcolate/pocket-libre) by Shah Baig and
+its contributors. They worked out how the Pocket talks over Bluetooth and
+Wi-Fi, documented it carefully, and published it under the MIT licence.
+Everything this app does with the recorder follows their notes. If you
+want a command-line tool for a computer rather than a phone app, use theirs.
+
 ## What it does
 
 - **Download** recordings from the Pocket over Bluetooth, and long ones
@@ -222,15 +231,23 @@ Not included, to keep the app simple: summaries, search, and audio playback.
 ## Credits
 
 - [pocket-libre](https://github.com/shahcolate/pocket-libre) by Shah Baig
-  (MIT) worked out and documented the device protocol this app implements.
+  and contributors (MIT): the device protocol, and the approach to its
+  quirks. See [Built on pocket-libre](#built-on-pocket-libre).
 - [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0),
   [Parakeet TDT 0.6b v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)
   by NVIDIA (CC-BY-4.0),
   [pyannote segmentation 3.0](https://huggingface.co/pyannote/segmentation-3.0) (MIT),
   [3D-Speaker ERes2Net](https://github.com/modelscope/3D-Speaker) (Apache-2.0).
 - [minimp3](https://github.com/lieff/minimp3) (CC0),
-  [universal_ble](https://github.com/Navideck/universal_ble) (BSD-3-Clause).
+  [universal_ble](https://github.com/Navideck/universal_ble) (BSD-3-Clause),
+  [audioplayers](https://github.com/bluefireteam/audioplayers) (MIT).
+
+Licence texts and details are in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), and in the app under
+Settings, "About and credits".
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). To report a security problem see
+[SECURITY.md](SECURITY.md); to contribute see
+[CONTRIBUTING.md](CONTRIBUTING.md).

@@ -151,7 +151,14 @@ class _PocketCard extends StatelessWidget {
             else
               IconButton(
                 tooltip: 'Start recording',
-                icon: const Icon(Icons.fiber_manual_record_outlined),
+                // A ring with a red centre, as on any recorder.
+                icon: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    const Icon(Icons.circle_outlined),
+                    Icon(Icons.circle, size: 12, color: scheme.error),
+                  ],
+                ),
                 onPressed: state.startRecording,
               ),
             IconButton(
@@ -631,6 +638,30 @@ class _SettingsSheet extends StatelessWidget {
                   }, mimeType: 'text/plain'),
                   icon: const Icon(Icons.bug_report_outlined),
                   label: const Text('Share a log of the Pocket connection'),
+                ),
+                TextButton.icon(
+                  onPressed: () => showAboutDialog(
+                    context: context,
+                    applicationName: 'pickpocket',
+                    applicationLegalese:
+                        'An unofficial, open-source app. Not made or '
+                        'endorsed by the makers of Pocket.',
+                    children: const [
+                      SizedBox(height: 16),
+                      Text(
+                        'Built on pocket-libre by Shah Baig and '
+                        'contributors, who worked out and documented how '
+                        'the Pocket talks to an app '
+                        '(github.com/shahcolate/pocket-libre, MIT).\n\n'
+                        'Speech recognition: NVIDIA Parakeet TDT 0.6b v3 '
+                        '(CC-BY-4.0), run by sherpa-onnx. Telling speakers '
+                        'apart: pyannote segmentation 3.0 and 3D-Speaker '
+                        'ERes2Net.',
+                      ),
+                    ],
+                  ),
+                  icon: const Icon(Icons.info_outline),
+                  label: const Text('About and credits'),
                 ),
                 const SizedBox(height: 4),
                 Text(

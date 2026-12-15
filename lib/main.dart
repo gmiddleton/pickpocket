@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_state.dart';
+import 'credits.dart';
 import 'pocket/link.dart';
 import 'speech/model_store.dart';
 import 'store.dart';
@@ -11,6 +12,7 @@ import 'ui/home_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  registerCredits();
   final state = AppState(
     await Store.open(),
     builtInModels: ModelSet.parse(await rootBundle.loadString('models.json')),
