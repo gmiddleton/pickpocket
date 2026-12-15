@@ -73,6 +73,21 @@ class PocketClient {
     onRecordingChanged?.call();
   }
 
+  /// Asks the Pocket to start recording. `APP&STA` is named in the official
+  /// app but not documented, so the answer is taken from the Pocket's own
+  /// start message or, failing that, from the audio channel: true if it is
+  /// recording afterwards.
+  Future<bool> startRecording() async {
+    await _exclusive(() async {
+      final since = _messages.length;
+      await _write('STA');
+      await _waitFor('STA', since, const Duration(seconds: 3));
+      // Live audio begins about half a second after a recording starts.
+      await _pause(700);
+    });
+    return checkRecording();
+  }
+
   /// Asks the Pocket to stop recording. `APP&STO` is not documented, but it
   /// stopped a recording on the owner's Pocket (firmware 1.8). The answer is
   /// still taken from the audio channel: true if it is no longer recording.

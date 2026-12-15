@@ -146,6 +146,12 @@ class _PocketCard extends StatelessWidget {
                 tooltip: 'Stop recording',
                 icon: Icon(Icons.stop_circle_outlined, color: scheme.error),
                 onPressed: state.stopRecording,
+              )
+            else
+              IconButton(
+                tooltip: 'Start recording',
+                icon: const Icon(Icons.fiber_manual_record_outlined),
+                onPressed: state.startRecording,
               ),
             IconButton(
               tooltip: 'Refresh',

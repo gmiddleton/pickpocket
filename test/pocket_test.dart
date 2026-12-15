@@ -297,6 +297,29 @@ void main() {
       expect(state.items.where(state.beingRecorded).length, 1);
     });
 
+    test(
+      'the record button starts a recording, or says it could not',
+      () async {
+        late FakePocket pocket;
+        final state = app(
+          () =>
+              pocket = FakePocket(key: key)
+                ..add('2026-10-02', '20261002101010', fakeMp3(8000)),
+        )..useSessionKey(key);
+        expect(await state.connect(), isTrue);
+        await state.startRecording();
+        expect(state.pocketRecording, isTrue);
+        expect(state.notices, isEmpty);
+        await state.stopRecording();
+        expect(state.pocketRecording, isFalse);
+
+        pocket.startOnCommand = false;
+        await state.startRecording();
+        expect(state.pocketRecording, isFalse);
+        expect(state.notices.single, contains('did not start recording'));
+      },
+    );
+
     test('the stop button stops a recording, or says it could not', () async {
       late FakePocket pocket;
       final state = app(

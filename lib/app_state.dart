@@ -102,6 +102,19 @@ class AppState extends ChangeNotifier {
   /// Whether the Pocket has said it is recording right now.
   bool get pocketRecording => _client?.recordingName != null;
 
+  /// Tries to start a recording on the Pocket from here.
+  Future<void> startRecording() async {
+    final client = _client;
+    if (client == null) return;
+    try {
+      if (!await client.startRecording()) {
+        _notice('The Pocket did not start recording. Use its button instead.');
+      }
+    } catch (error) {
+      _notice('$error');
+    }
+  }
+
   /// Tries to stop the Pocket's recording from here.
   Future<void> stopRecording() async {
     final client = _client;
