@@ -29,6 +29,8 @@ in with the app's rename feature.
 - **Transcribe** them on the phone, in English, Swedish and 23 other
   European languages, mixed freely in one recording, and
   **tell speakers apart** (Speaker 1, Speaker 2, … which you can rename).
+- **Play** a saved recording on the phone.
+- **Start and stop** a recording on the Pocket from the phone.
 - **Save the audio** as MP3.
 - **Save or share the transcript** as a single self-contained HTML file.
 - **Delete** recordings from the Pocket.
@@ -114,6 +116,14 @@ Tap **Transcribe** on a recording. It downloads, then transcribes. Open it to
 read, rename speakers, and use the buttons at the top to share or save the
 HTML transcript and the MP3. The **⋮** menu has the rest, including **Delete
 from Pocket**.
+
+Swipe down on the list to fetch everything new from the Pocket without
+transcribing it. Recordings saved on the phone have a play button.
+
+While the Pocket is recording it cannot hand over files, so the app shows
+**Recording now** with a stop button; when it is idle there is a record
+button in the same place. The Pocket's blue light means it is on and not
+recording.
 
 Good to know:
 
