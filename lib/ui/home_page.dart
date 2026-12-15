@@ -643,6 +643,10 @@ class _SettingsSheet extends StatelessWidget {
                   onPressed: () => showAboutDialog(
                     context: context,
                     applicationName: 'pickpocket',
+                    applicationVersion: const String.fromEnvironment(
+                      'APP_VERSION',
+                      defaultValue: 'development build',
+                    ),
                     applicationLegalese:
                         'An unofficial, open-source app. Not made or '
                         'endorsed by the makers of Pocket.',
