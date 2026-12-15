@@ -1,0 +1,554 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../app_state.dart';
+import '../pocket/protocol.dart';
+import 'deliver.dart';
+import 'setup_sheet.dart';
+import 'transcript_page.dart';
+
+class HomePage extends StatelessWidget {
+  const HomePage({super.key, required this.state});
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: state,
+      builder: (context, _) {
+        if (state.notices.isNotEmpty) {
+          final pending = List.of(state.notices);
+          state.notices.clear();
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            final messenger = ScaffoldMessenger.maybeOf(context);
+            for (final notice in pending) {
+              messenger?.showSnackBar(
+                SnackBar(
+                  content: Text(notice),
+                  duration: const Duration(seconds: 6),
+                ),
+              );
+            }
+          });
+        }
+        final waiting = state.items
+            .where((i) => i.transcript == null && !i.busy)
+            .length;
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('pickpocket'),
+            actions: [
+              IconButton(
+                tooltip: 'Settings',
+                icon: const Icon(Icons.tune),
+                onPressed: () => _showSettings(context),
+              ),
+            ],
+          ),
+          body: SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: Column(
+                  children: [
+                    _PocketCard(state: state),
+                    if (waiting > 1)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton.icon(
+                            onPressed: state.processAllNew,
+                            icon: const Icon(Icons.playlist_play),
+                            label: Text('Transcribe all $waiting'),
+                          ),
+                        ),
+                      ),
+                    Expanded(
+                      child: state.items.isEmpty
+                          ? _Empty(state: state)
+                          : ListView.builder(
+                              padding: const EdgeInsets.only(bottom: 24),
+                              itemCount: state.items.length,
+                              itemBuilder: (context, index) => _Row(
+                                state: state,
+                                item: state.items[index],
+                              ),
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _showSettings(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => _SettingsSheet(state: state),
+    );
+  }
+}
+
+class _PocketCard extends StatelessWidget {
+  const _PocketCard({required this.state});
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final status = state.status;
+    final String title;
+    final String detail;
+    final Widget action;
+    switch (state.connection) {
+      case Connection.on:
+        title = state.settings.deviceName ?? 'Pocket';
+        final used = status?.totalMb != null && status?.freeMb != null
+            ? '${((status!.totalMb! - status.freeMb!) / 1024).toStringAsFixed(1)}'
+                  ' of ${(status.totalMb! / 1024).toStringAsFixed(0)} GB used'
+            : null;
+        detail = [
+          if (status?.battery != null) 'Battery ${status!.battery}%',
+          ?used,
+        ].join(' · ');
+        action = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              tooltip: 'Refresh',
+              icon: const Icon(Icons.refresh),
+              onPressed: state.refresh,
+            ),
+            IconButton(
+              tooltip: 'Disconnect',
+              icon: const Icon(Icons.link_off),
+              onPressed: state.disconnect,
+            ),
+          ],
+        );
+      case Connection.searching || Connection.connecting:
+        title = state.connection == Connection.searching
+            ? 'Looking for your Pocket…'
+            : 'Connecting…';
+        detail = 'Press the Pocket\'s button if it is asleep.';
+        action = const Padding(
+          padding: EdgeInsets.all(12),
+          child: SizedBox.square(
+            dimension: 20,
+            child: CircularProgressIndicator(strokeWidth: 2.5),
+          ),
+        );
+      case Connection.off:
+        if (state.isSetUp) {
+          title = state.settings.deviceName ?? 'Pocket';
+          detail = 'Not connected';
+          action = FilledButton(
+            onPressed: state.connect,
+            child: const Text('Connect'),
+          );
+        } else {
+          title = 'No Pocket yet';
+          detail = 'Pair your recorder to get started.';
+          action = FilledButton(
+            onPressed: () => showSetup(context, state),
+            child: const Text('Set up'),
+          );
+        }
+    }
+    return Card(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+        child: Row(
+          children: [
+            Icon(
+              state.isConnected
+                  ? Icons.bluetooth_connected
+                  : Icons.bluetooth_disabled,
+              color: state.isConnected ? scheme.primary : scheme.outline,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: Theme.of(context).textTheme.titleMedium),
+                  if (detail.isNotEmpty)
+                    Text(
+                      detail,
+                      style: TextStyle(color: scheme.onSurfaceVariant),
+                    ),
+                ],
+              ),
+            ),
+            action,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Empty extends StatelessWidget {
+  const _Empty({required this.state});
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final message = !state.isSetUp
+        ? 'Recordings from your Pocket will appear here.'
+        : state.isConnected
+        ? 'No recordings on the Pocket.'
+        : 'Connect to see the recordings on your Pocket.';
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Text(
+          message,
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Theme.of(context).colorScheme.outline),
+        ),
+      ),
+    );
+  }
+}
+
+String describeLength(int seconds) {
+  if (seconds < 60) return '$seconds s';
+  final minutes = (seconds / 60).round();
+  if (minutes < 60) return '$minutes min';
+  return '${minutes ~/ 60} h ${minutes % 60} min';
+}
+
+String rowTitle(Recording r) => AppState.titleOf(r).replaceFirst('Recording ', '');
+
+enum _Action { open, transcribe, download, html, audio, deletePocket, deleteLocal }
+
+class _Row extends StatelessWidget {
+  const _Row({required this.state, required this.item});
+  final AppState state;
+  final Item item;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final done = item.transcript != null;
+    final where = [
+      describeLength(item.recording.seconds),
+      if (item.onPocket) 'On Pocket',
+      if (item.saved) 'Saved here',
+    ].join(' · ');
+
+    Widget subtitle;
+    if (item.busy) {
+      subtitle = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            item.progress == null
+                ? '${item.activity}…'
+                : '${item.activity}… ${(item.progress! * 100).round()}%',
+          ),
+          const SizedBox(height: 6),
+          LinearProgressIndicator(value: item.progress),
+        ],
+      );
+    } else if (item.error != null) {
+      subtitle = Text(item.error!, style: TextStyle(color: scheme.error));
+    } else {
+      subtitle = Text(where);
+    }
+
+    final canFetch = item.saved || (item.onPocket && state.isConnected);
+    return ListTile(
+      contentPadding: const EdgeInsets.fromLTRB(20, 4, 4, 4),
+      leading: Icon(
+        done ? Icons.article_outlined : Icons.graphic_eq,
+        color: done ? scheme.primary : scheme.outline,
+      ),
+      title: Text(rowTitle(item.recording)),
+      subtitle: subtitle,
+      onTap: done ? () => _open(context) : null,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (!done && !item.busy)
+            FilledButton.tonal(
+              onPressed: canFetch ? () => state.process(item) : null,
+              child: const Text('Transcribe'),
+            ),
+          PopupMenuButton<_Action>(
+            enabled: !item.busy,
+            onSelected: (action) => _run(context, action),
+            itemBuilder: (context) => [
+              if (done)
+                const PopupMenuItem(
+                  value: _Action.open,
+                  child: Text('Open transcript'),
+                ),
+              if (done)
+                PopupMenuItem(
+                  value: _Action.html,
+                  child: Text(
+                    isMobile
+                        ? 'Share transcript (HTML)'
+                        : 'Save transcript as HTML…',
+                  ),
+                ),
+              if (item.saved)
+                PopupMenuItem(
+                  value: _Action.audio,
+                  child: Text(isMobile ? 'Share audio (MP3)' : 'Save audio…'),
+                ),
+              if (!item.saved && canFetch)
+                const PopupMenuItem(
+                  value: _Action.download,
+                  child: Text('Download audio only'),
+                ),
+              if (done)
+                const PopupMenuItem(
+                  value: _Action.transcribe,
+                  child: Text('Transcribe again'),
+                ),
+              if (item.saved)
+                const PopupMenuItem(
+                  value: _Action.deleteLocal,
+                  child: Text('Remove from this device'),
+                ),
+              if (item.onPocket && state.isConnected)
+                const PopupMenuItem(
+                  value: _Action.deletePocket,
+                  child: Text('Delete from Pocket'),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _open(BuildContext context) => Navigator.push(
+    context,
+    MaterialPageRoute<void>(
+      builder: (_) => TranscriptPage(state: state, item: item),
+    ),
+  );
+
+  Future<void> _run(BuildContext context, _Action action) async {
+    switch (action) {
+      case _Action.open:
+        _open(context);
+      case _Action.transcribe:
+        state.process(item);
+      case _Action.download:
+        state.process(item, transcribeIt: false);
+      case _Action.html:
+        await deliver(
+          context,
+          () => state.exportHtml(item),
+          mimeType: 'text/html',
+        );
+      case _Action.audio:
+        await deliver(
+          context,
+          () => state.exportAudio(item),
+          mimeType: 'audio/mpeg',
+        );
+      case _Action.deleteLocal:
+        if (await _confirm(
+          context,
+          'Remove from this device?',
+          'The saved audio and transcript are deleted from this device.'
+              '${item.onPocket ? ' The recording stays on the Pocket.' : ' The Pocket no longer has this recording, so it will be gone for good.'}',
+          'Remove',
+        )) {
+          state.deleteLocal(item);
+        }
+      case _Action.deletePocket:
+        if (await _confirm(
+          context,
+          'Delete from Pocket?',
+          'This permanently deletes the recording from the Pocket.'
+              '${item.saved ? ' The copy saved on this device is kept.' : ' It has not been downloaded, so it will be gone for good.'}',
+          'Delete',
+        )) {
+          await state.deleteFromPocket(item);
+        }
+    }
+  }
+}
+
+Future<bool> _confirm(
+  BuildContext context,
+  String title,
+  String body,
+  String confirm,
+) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(confirm),
+          ),
+        ],
+      ),
+    ) ??
+    false;
+
+const Map<String, String> kLanguages = {
+  '': 'Detect automatically',
+  'en': 'English',
+  'es': 'Spanish',
+  'fr': 'French',
+  'de': 'German',
+  'it': 'Italian',
+  'pt': 'Portuguese',
+  'nl': 'Dutch',
+  'pl': 'Polish',
+  'sv': 'Swedish',
+  'tr': 'Turkish',
+  'uk': 'Ukrainian',
+  'ru': 'Russian',
+  'ar': 'Arabic',
+  'he': 'Hebrew',
+  'hi': 'Hindi',
+  'ur': 'Urdu',
+  'id': 'Indonesian',
+  'vi': 'Vietnamese',
+  'zh': 'Chinese',
+  'ja': 'Japanese',
+  'ko': 'Korean',
+};
+
+class _SettingsSheet extends StatelessWidget {
+  const _SettingsSheet({required this.state});
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: state,
+      builder: (context, _) {
+        final settings = state.settings;
+        void save() {
+          state.saveSettings();
+        }
+
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Settings', style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<int>(
+                  initialValue: settings.speakers,
+                  decoration: const InputDecoration(
+                    labelText: 'People in a conversation',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: [
+                    const DropdownMenuItem(
+                      value: 0,
+                      child: Text('Work it out'),
+                    ),
+                    for (var n = 1; n <= 8; n++)
+                      DropdownMenuItem(value: n, child: Text('$n')),
+                  ],
+                  onChanged: (value) {
+                    settings.speakers = value ?? 0;
+                    save();
+                  },
+                ),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  initialValue: kLanguages.containsKey(settings.language)
+                      ? settings.language
+                      : '',
+                  decoration: const InputDecoration(
+                    labelText: 'Language spoken',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: [
+                    for (final entry in kLanguages.entries)
+                      DropdownMenuItem(
+                        value: entry.key,
+                        child: Text(entry.value),
+                      ),
+                  ],
+                  onChanged: (value) {
+                    settings.language = value ?? '';
+                    save();
+                  },
+                ),
+                const SizedBox(height: 8),
+                if (AppState.wifiPossible)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Use Wi-Fi for long recordings'),
+                    subtitle: Text(
+                      isMobile
+                          ? 'Much faster for recordings over 15 minutes. '
+                                'Android asks you to allow the Pocket\'s '
+                                'network.'
+                          : 'Much faster for recordings over 15 minutes. '
+                                'This computer\'s Wi-Fi leaves your network '
+                                'during the transfer and returns afterwards.',
+                    ),
+                    value: settings.wifi,
+                    onChanged: (value) {
+                      settings.wifi = value;
+                      save();
+                    },
+                  ),
+                if (state.isSetUp)
+                  TextButton.icon(
+                    onPressed: () async {
+                      final navigator = Navigator.of(context);
+                      if (await _confirm(
+                        context,
+                        'Forget this Pocket?',
+                        'The saved session key is erased from this device. '
+                            'Recordings and transcripts already saved here '
+                            'are kept.',
+                        'Forget',
+                      )) {
+                        state.forgetPocket();
+                        navigator.pop();
+                      }
+                    },
+                    icon: const Icon(Icons.bluetooth_disabled),
+                    label: const Text('Forget this Pocket'),
+                  ),
+                const SizedBox(height: 4),
+                Text(
+                  'Everything happens on this device. Audio and transcripts '
+                  'are never uploaded.',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.outline,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

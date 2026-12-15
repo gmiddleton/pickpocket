@@ -1,0 +1,450 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
+
+import 'export_html.dart';
+import 'pocket/client.dart';
+import 'pocket/link.dart';
+import 'pocket/protocol.dart';
+import 'pocket/wifi_join.dart';
+import 'speech/models.dart';
+import 'speech/transcriber.dart';
+import 'speech/transcript.dart';
+import 'store.dart';
+
+enum Connection { off, searching, connecting, on }
+
+/// One row in the list: a recording, where it is, and what is happening to it.
+class Item {
+  Item(this.recording);
+  Recording recording;
+  bool onPocket = false;
+  bool saved = false;
+  Transcript? transcript;
+
+  /// Set while the recording is queued, downloading or being transcribed.
+  String? activity;
+  double? progress;
+  String? error;
+
+  bool get busy => activity != null;
+}
+
+class AppState extends ChangeNotifier {
+  AppState(
+    this.store, {
+    this.findPocket,
+    this.openLink,
+    this.wifiJoiner,
+    this.wifiMinSeconds = 15 * 60,
+  }) {
+    _rebuild();
+  }
+
+  final Store store;
+
+  /// Replaceable for tests; default to Bluetooth.
+  final Future<FoundPocket?> Function(String? preferredId)? findPocket;
+  final Future<PocketLink> Function(String id)? openLink;
+  final Future<WifiJoiner?> Function()? wifiJoiner;
+
+  /// Recordings at least this long go over Wi-Fi. Joining the Pocket's
+  /// network takes 15 to 60 seconds, so Bluetooth wins for short ones.
+  final int wifiMinSeconds;
+
+  /// Whether this platform has a way to join the Pocket's Wi-Fi at all.
+  static bool get wifiPossible =>
+      Platform.isAndroid || Platform.isLinux || Platform.isWindows;
+
+  /// Set after a failed Wi-Fi transfer, so one failure does not cost a long
+  /// wait on every recording that follows. Cleared when the app restarts.
+  bool _wifiGaveUp = false;
+
+  Connection connection = Connection.off;
+  PocketStatus? status;
+  PocketClient? _client;
+  List<Recording>? _onPocket;
+  final Map<String, Item> _items = {};
+  List<Item> items = [];
+  Future<void> _work = Future.value();
+
+  /// One-off messages for the UI to show and clear.
+  final List<String> notices = [];
+
+  Settings get settings => store.settings;
+  bool get isSetUp => settings.sessionKey != null;
+  bool get isConnected => connection == Connection.on;
+
+  void _notice(String message) {
+    notices.add(message);
+    notifyListeners();
+  }
+
+  // ── The list ───────────────────────────────────────────────────────────
+
+  void _rebuild() {
+    final local = {for (final r in store.localRecordings()) r.id: r};
+    final remote = {for (final r in _onPocket ?? const <Recording>[]) r.id: r};
+    final ids = {...local.keys, ...remote.keys};
+    _items.removeWhere((id, item) => !ids.contains(id) && !item.busy);
+    for (final id in ids) {
+      final recording = remote[id] ?? local[id]!;
+      final item = _items.putIfAbsent(id, () => Item(recording));
+      item.recording = recording;
+      item.onPocket = remote.containsKey(id);
+      item.saved = local.containsKey(id);
+      item.transcript =
+          item.saved ? item.transcript ?? store.loadTranscript(recording) : null;
+    }
+    items = _items.values.toList()
+      ..sort((a, b) => b.recording.compareTo(a.recording));
+    notifyListeners();
+  }
+
+  // ── Connecting ─────────────────────────────────────────────────────────
+
+  /// Saves a session key the user already has (the one the vendor app uses).
+  void useSessionKey(String key) {
+    settings.sessionKey = key;
+    store.saveSettings();
+    notifyListeners();
+  }
+
+  void saveSettings() {
+    store.saveSettings();
+    notifyListeners();
+  }
+
+  void forgetPocket() {
+    disconnect();
+    settings
+      ..sessionKey = null
+      ..deviceId = null
+      ..deviceName = null;
+    store.saveSettings();
+    notifyListeners();
+  }
+
+  /// Finds the Pocket, connects and lists its recordings.
+  ///
+  /// With [pairNew], a new random key is sent first. A Pocket that has just
+  /// been hardware-reset adopts it; it then drops the connection about a
+  /// second later (the vendor app sees the same), so we connect again.
+  Future<bool> connect({bool pairNew = false}) async {
+    if (connection != Connection.off) return false;
+    final key = pairNew ? generateSessionKey() : settings.sessionKey;
+    if (key == null) return false;
+    try {
+      connection = Connection.searching;
+      notifyListeners();
+      final found = await (findPocket ?? _find)(pairNew ? null : settings.deviceId);
+      if (found == null) {
+        _notice(
+          'No Pocket found. Press its button to wake it, and close the '
+          'official app: the Pocket talks to one app at a time.',
+        );
+        return false;
+      }
+      connection = Connection.connecting;
+      notifyListeners();
+
+      var client = PocketClient(await (openLink ?? BleLink.connect)(found.id));
+      var auth = await client.authenticate(key);
+      if (auth == AuthResult.noAnswer) {
+        // New connections sometimes go silent; a second one answers.
+        await client.close();
+        client = PocketClient(await (openLink ?? BleLink.connect)(found.id));
+        auth = await client.authenticate(key);
+      }
+      if (auth != AuthResult.ok) {
+        await client.close();
+        _notice(
+          auth == AuthResult.refused
+              ? (pairNew
+                    ? 'This Pocket already has a key. Reset it first: '
+                          'triple-click the side button, then hold it until '
+                          'the red blinking stops.'
+                    : 'The Pocket refused the session key.')
+              : 'The Pocket did not answer. Try again.',
+        );
+        return false;
+      }
+      if (pairNew) {
+        settings.sessionKey = key;
+        store.saveSettings();
+        await client.link.closed.timeout(
+          const Duration(seconds: 4),
+          onTimeout: () {},
+        );
+        await client.close();
+        await Future<void>.delayed(const Duration(seconds: 1));
+        client = PocketClient(await (openLink ?? BleLink.connect)(found.id));
+        if (await client.authenticate(key) != AuthResult.ok) {
+          await client.close();
+          _notice('Paired, but reconnecting failed. Tap Connect to try again.');
+          return false;
+        }
+      }
+
+      settings
+        ..deviceId = found.id
+        ..deviceName = found.name;
+      store.saveSettings();
+      _client = client;
+      connection = Connection.on;
+      unawaited(
+        client.link.closed.then((_) {
+          if (identical(_client, client)) _dropped();
+        }),
+      );
+      notifyListeners();
+      await client.setClock();
+      await refresh();
+      return true;
+    } catch (error) {
+      _notice('Could not connect: $error');
+      return false;
+    } finally {
+      if (_client == null) {
+        connection = Connection.off;
+        notifyListeners();
+      }
+    }
+  }
+
+  static Future<FoundPocket?> _find(String? preferredId) =>
+      BleLink.find(preferredId: preferredId);
+
+  void _dropped() {
+    _client = null;
+    status = null;
+    connection = Connection.off;
+    notifyListeners();
+  }
+
+  Future<void> disconnect() async {
+    final client = _client;
+    _dropped();
+    await client?.close();
+  }
+
+  Future<void> refresh() async {
+    final client = _client;
+    if (client == null) return;
+    try {
+      status = await client.status();
+      _onPocket = await client.listAll();
+      _rebuild();
+    } catch (error) {
+      _notice('$error');
+    }
+  }
+
+  // ── Download and transcribe ────────────────────────────────────────────
+
+  void _set(Item item, {String? activity, double? progress, String? error}) {
+    item
+      ..activity = activity
+      ..progress = progress
+      ..error = error;
+    notifyListeners();
+  }
+
+  /// Queues the whole job for one recording: download it if it isn't saved
+  /// here yet, then transcribe it. Jobs run one at a time.
+  void process(Item item, {bool transcribeIt = true, int? speakers}) {
+    if (item.busy) return;
+    _set(item, activity: 'Waiting');
+    _work = _work.then((_) async {
+      try {
+        if (!item.saved) await _download(item);
+        if (transcribeIt) await _transcribe(item, speakers);
+        _set(item);
+      } catch (error) {
+        _set(item, error: '$error');
+      }
+      _rebuild();
+    });
+  }
+
+  void processAllNew() {
+    for (final item in items.reversed) {
+      if (item.transcript == null && (item.saved || item.onPocket)) {
+        process(item);
+      }
+    }
+  }
+
+  Future<void> _download(Item item) async {
+    if (await _downloadOverWifi(item)) return;
+    PocketException? last;
+    for (var attempt = 1; attempt <= 3; attempt++) {
+      final client = _client;
+      if (client == null) {
+        throw last ?? const PocketException('Connect to the Pocket first.');
+      }
+      _set(item, activity: 'Downloading', progress: 0);
+      try {
+        final mp3 = await client.download(
+          item.recording,
+          onProgress: _progress(item, 'Downloading'),
+        );
+        store.saveAudio(item.recording, mp3);
+        item.saved = true;
+        return;
+      } on PocketException catch (error) {
+        last = error;
+        await Future<void>.delayed(const Duration(seconds: 2));
+      }
+    }
+    throw last!;
+  }
+
+  void Function(int, int) _progress(Item item, String activity) {
+    var shown = 0.0;
+    return (received, total) {
+      final fraction = received / total;
+      if (fraction - shown >= 0.01 || fraction >= 1) {
+        shown = fraction;
+        _set(item, activity: activity, progress: fraction);
+      }
+    };
+  }
+
+  /// Tries the fast path. False means "use Bluetooth": Wi-Fi is switched
+  /// off, not available here, not worth it for a short recording, or failed.
+  Future<bool> _downloadOverWifi(Item item) async {
+    final client = _client;
+    if (client == null ||
+        !settings.wifi ||
+        _wifiGaveUp ||
+        item.recording.seconds < wifiMinSeconds) {
+      return false;
+    }
+    final joiner = await (wifiJoiner ?? WifiJoiner.forThisDevice)();
+    if (joiner == null) return false;
+    try {
+      final mp3 = await client.downloadWifi(
+        item.recording,
+        joiner,
+        onStage: (stage) => _set(item, activity: stage),
+        onProgress: _progress(item, 'Downloading over Wi-Fi'),
+      );
+      store.saveAudio(item.recording, mp3);
+      item.saved = true;
+      return true;
+    } on PocketException catch (error) {
+      _wifiGaveUp = true;
+      _notice('Wi-Fi transfer did not work ($error). Using Bluetooth.');
+      // Let the Pocket settle before asking it for the file again.
+      await Future<void>.delayed(const Duration(seconds: 3));
+      return false;
+    }
+  }
+
+  ModelPaths? _models;
+
+  Future<void> _transcribe(Item item, int? speakers) async {
+    _set(item, activity: 'Preparing', progress: null);
+    final models = _models ??= await locateModels();
+    final transcript = await transcribe(
+      TranscribeJob(
+        mp3Path: store.audioFile(item.recording).path,
+        encoder: models.encoder,
+        decoder: models.decoder,
+        tokens: models.tokens,
+        segmentation: models.segmentation,
+        embedding: models.embedding,
+        speakers: speakers ?? settings.speakers,
+        language: settings.language,
+      ),
+      onProgress: (stage, fraction) =>
+          _set(item, activity: stage, progress: fraction),
+    );
+    store.saveTranscript(item.recording, transcript);
+    item.transcript = transcript;
+  }
+
+  void renameSpeaker(Item item, int speaker, String name) {
+    final transcript = item.transcript;
+    if (transcript == null) return;
+    if (name.trim().isEmpty) {
+      transcript.speakerNames.remove(speaker);
+    } else {
+      transcript.speakerNames[speaker] = name.trim();
+    }
+    store.saveTranscript(item.recording, transcript);
+    notifyListeners();
+  }
+
+  // ── Deleting ───────────────────────────────────────────────────────────
+
+  /// Deletes the recording from the Pocket itself. This cannot be undone.
+  Future<void> deleteFromPocket(Item item) async {
+    final client = _client;
+    if (client == null || item.busy) return;
+    _set(item, activity: 'Deleting from Pocket');
+    try {
+      final gone = await client.delete(item.recording);
+      if (gone) {
+        _onPocket?.remove(item.recording);
+      } else {
+        _notice('The Pocket still lists this recording.');
+      }
+    } catch (error) {
+      _notice('Could not confirm the deletion: $error');
+    }
+    _set(item);
+    _rebuild();
+  }
+
+  void deleteLocal(Item item) {
+    if (item.busy) return;
+    store.deleteLocal(item.recording);
+    item.transcript = null;
+    _rebuild();
+  }
+
+  // ── Export ─────────────────────────────────────────────────────────────
+
+  /// A title such as "Recording 9 Oct 2026, 15:26" in local time.
+  static String titleOf(Recording r) {
+    final t = r.startedAt?.toLocal();
+    if (t == null) return 'Recording ${r.name}';
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    String two(int v) => v.toString().padLeft(2, '0');
+    return 'Recording ${t.day} ${months[t.month - 1]} ${t.year}, '
+        '${two(t.hour)}:${two(t.minute)}';
+  }
+
+  static String fileStem(Recording r) => 'Pocket ${r.date} ${r.name}';
+
+  /// Writes the transcript as a standalone HTML file ready to share.
+  Future<File> exportHtml(Item item) async {
+    final temp = await getTemporaryDirectory();
+    final file = File(
+      '${temp.path}${Platform.pathSeparator}${fileStem(item.recording)}.html',
+    );
+    await file.writeAsString(
+      transcriptToHtml(item.transcript!, title: titleOf(item.recording)),
+      flush: true,
+    );
+    return file;
+  }
+
+  /// A copy of the MP3 under a readable name, ready to share or save.
+  Future<File> exportAudio(Item item) async {
+    final temp = await getTemporaryDirectory();
+    return store
+        .audioFile(item.recording)
+        .copy(
+          '${temp.path}${Platform.pathSeparator}'
+          '${fileStem(item.recording)}.mp3',
+        );
+  }
+}

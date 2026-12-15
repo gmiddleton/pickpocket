@@ -1,0 +1,34 @@
+name: pickpocket
+description: "Download, transcribe and share recordings from a Pocket recorder, entirely on your device."
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.3
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+  cupertino_icons: ^1.0.8
+  universal_ble: ^3.4.2
+  sherpa_onnx: ^2.0.4
+  share_plus: ^13.3.1
+  path_provider: ^2.1.6
+  file_selector: ^1.1.0
+  hooks: ^2.2.0
+  native_toolchain_c: ^0.19.6
+  code_assets: ^2.2.0
+  ffi: ^2.2.0
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+
+  # Speech models, fetched by tool/fetch_models.dart.
+  assets:
+    - assets/models/
