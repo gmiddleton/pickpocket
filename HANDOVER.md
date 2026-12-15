@@ -24,6 +24,14 @@ app connects is not announced, so a download that gets more than the file
 is reported the same way. Settings has "Share a log of the Pocket
 connection" (`lib/pocket/trace.dart`) for the next mystery.
 
+**Stopping a recording from the app, 15 December 2026.** `APP&STO` stops a
+running recording (confirmed by the owner on firmware 1.8; pocket-libre lists
+its purpose as unknown). The Pocket card shows a stop button while the Pocket
+records. On connecting, `MCU&RT&<name>&<seconds>` names a recording already
+running; that item is shown as "Being recorded now". The Pocket starts a
+recording by itself when powered on, and its blue light means switched on,
+not recording.
+
 **Signing, 15 December 2026.** APKs were signed with a debug key made fresh
 on each GitHub run, so no build could update the one before. The workflow now
 signs with a permanent key held in the repository secrets `KEYSTORE_BASE64`

@@ -73,9 +73,9 @@ class PocketClient {
     onRecordingChanged?.call();
   }
 
-  /// Asks the Pocket to stop recording. The official app sends this
-  /// command, but what it does is not documented, so the answer is taken
-  /// from the audio channel: true if the Pocket is no longer recording.
+  /// Asks the Pocket to stop recording. `APP&STO` is not documented, but it
+  /// stopped a recording on the owner's Pocket (firmware 1.8). The answer is
+  /// still taken from the audio channel: true if it is no longer recording.
   Future<bool> stopRecording() async {
     await _exclusive(() async {
       final since = _messages.length;
