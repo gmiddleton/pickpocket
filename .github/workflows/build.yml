@@ -34,7 +34,22 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '21' }
       - run: flutter pub get
+      # Every APK must be signed with the same key, or Android refuses to
+      # install it over the previous one. The key lives in two repository
+      # secrets: KEYSTORE_BASE64 and KEYSTORE_PASSWORD.
+      - name: Signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Add the KEYSTORE_BASE64 and KEYSTORE_PASSWORD secrets (Settings, Secrets and variables, Actions)."
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/pickpocket.jks"
+          echo "PICKPOCKET_KEYSTORE=$RUNNER_TEMP/pickpocket.jks" >> "$GITHUB_ENV"
       - name: Android APK
+        env:
+          PICKPOCKET_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           flutter build apk --release --target-platform android-arm64
           mkdir out && cp build/app/outputs/flutter-apk/app-release.apk out/pickpocket-android-arm64.apk

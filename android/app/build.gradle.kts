@@ -29,11 +29,26 @@ android {
         versionName = flutter.versionName
     }
 
+    // The permanent signing key comes from the build on GitHub (see
+    // .github/workflows/build.yml). Without it, a build on your own machine
+    // is signed with the debug key and cannot update an installed copy.
+    val keystorePath = System.getenv("PICKPOCKET_KEYSTORE")
+    signingConfigs {
+        if (keystorePath != null) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("PICKPOCKET_KEYSTORE_PASSWORD")
+                keyAlias = "pickpocket"
+                keyPassword = System.getenv("PICKPOCKET_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(
+                if (keystorePath != null) "release" else "debug"
+            )
         }
     }
 }

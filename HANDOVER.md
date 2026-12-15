@@ -12,6 +12,13 @@ up. Read this first, then `README.md` for the user-facing description.
 > describes that first commit, not the current tree. `flutter test` still
 > runs on a Linux or macOS computer; only the app itself is Android-only.
 
+**Signing, 15 December 2026.** APKs were signed with a debug key made fresh
+on each GitHub run, so no build could update the one before. The workflow now
+signs with a permanent key held in the repository secrets `KEYSTORE_BASE64`
+and `KEYSTORE_PASSWORD` (key alias `pickpocket`) and fails without them. The
+owner keeps the only backup of the key; if it is lost, a new key means one
+more uninstall and reinstall.
+
 **Speech model changed, 15 December 2026.** Whisper is gone. The app now
 uses Parakeet TDT 0.6b v3 (int8, via sherpa-onnx `nemo_transducer`), which
 was clearly better than Whisper base and small on Swedish and on mixed
