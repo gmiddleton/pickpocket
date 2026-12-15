@@ -30,7 +30,10 @@ void main() {
 
     test('reads listing entries and rejects unsafe names', () {
       final good = parseListEntry('MCU&F&2026-03-28&20260328001919&6222');
-      expect(good.recording, const Recording('2026-03-28', '20260328001919', 0));
+      expect(
+        good.recording,
+        const Recording('2026-03-28', '20260328001919', 0),
+      );
       expect(good.recording!.seconds, 6222);
       final bad = parseListEntry('MCU&F&2026-03-28&../../etc/passwd&5');
       expect(bad.wellFormed, isTrue);
@@ -71,10 +74,7 @@ void main() {
       expect(status.totalMb, 61032);
       expect(status.firmware, '1.8');
       expect(await client.setClock(DateTime.utc(2026, 1, 2, 3, 4, 5)), isTrue);
-      expect(
-        (client.link as FakePocket).received.last,
-        'APP&T&20260102030405',
-      );
+      expect((client.link as FakePocket).received.last, 'APP&T&20260102030405');
     });
 
     test('lists recordings oldest first, PH names by their time', () async {
@@ -205,19 +205,51 @@ void main() {
       expect(await state.connect(pairNew: true), isTrue);
     });
 
-    test('a Bluetooth problem found while searching is shown plainly', () async {
-      final state = AppState(
-        Store(temp),
-        findPocket: (_) async => throw const BluetoothUnavailable(kBluetoothOff),
-      );
-      expect(await state.connect(pairNew: true), isFalse);
-      expect(state.notices.single, kBluetoothOff);
+    test(
+      'a Bluetooth problem found while searching is shown plainly',
+      () async {
+        final state = AppState(
+          Store(temp),
+          findPocket: (_) async =>
+              throw const BluetoothUnavailable(kBluetoothOff),
+        );
+        expect(await state.connect(pairNew: true), isFalse);
+        expect(state.notices.single, kBluetoothOff);
+      },
+    );
+
+    test('will not download while the Pocket is recording', () async {
+      late FakePocket pocket;
+      final state = app(
+        () =>
+            pocket = FakePocket(key: key)
+              ..add('2026-10-02', '20261002101010', fakeMp3(8000)),
+      )..useSessionKey(key);
+      expect(await state.connect(), isTrue);
+      final item = state.items.single;
+
+      pocket.say('MCU&STA&20261002111111');
+      await pumpEventQueue();
+      expect(state.pocketRecording, isTrue);
+      state.process(item, transcribeIt: false);
+      await pumpEventQueue();
+      expect(item.error, contains('The Pocket is recording'));
+      expect(item.saved, isFalse);
+
+      pocket.say('MCU&STO');
+      await pumpEventQueue();
+      expect(state.pocketRecording, isFalse);
+      state.process(item, transcribeIt: false);
+      await Future<void>.delayed(const Duration(seconds: 2));
+      expect(item.error, isNull);
+      expect(item.saved, isTrue);
     });
 
     test('pairs a reset Pocket, reconnects, and remembers the key', () async {
       String? adopted;
-      FakePocket make() => FakePocket(key: adopted)
-        ..add('2026-10-02', '20261002101010', fakeMp3(8000));
+      FakePocket make() =>
+          FakePocket(key: adopted)
+            ..add('2026-10-02', '20261002101010', fakeMp3(8000));
       final links = <FakePocket>[];
       final state = app(() {
         final link = make();

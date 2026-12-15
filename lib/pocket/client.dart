@@ -15,6 +15,14 @@ class PocketException implements Exception {
   String toString() => message;
 }
 
+/// The Pocket cannot do this right now, and trying again at once won't help.
+class PocketBusy extends PocketException {
+  const PocketBusy(super.message);
+}
+
+const _recordingNow =
+    'The Pocket is recording. Stop the recording, then try again.';
+
 enum AuthResult { ok, refused, noAnswer }
 
 class PocketStatus {
@@ -43,6 +51,14 @@ class PocketClient {
 
   bool get isConnected => link.isOpen;
 
+  /// The name of the recording the Pocket is making right now, if it has
+  /// said so. While it records it streams that audio live on the same
+  /// channel a download uses, so the two cannot be told apart.
+  String? recordingName;
+
+  /// Called when a recording starts or stops.
+  void Function()? onRecordingChanged;
+
   Future<void> close() async {
     await _subscription.cancel();
     await link.close();
@@ -54,6 +70,15 @@ class PocketClient {
   void _onReply(Uint8List data) {
     final messages = splitMessages(ascii.decode(data, allowInvalid: true));
     messages.forEach(Trace.got);
+    for (final message in messages) {
+      if (message.startsWith('MCU&STA&')) {
+        recordingName = message.substring('MCU&STA&'.length).trim();
+        onRecordingChanged?.call();
+      } else if (message == 'MCU&STO') {
+        recordingName = null;
+        onRecordingChanged?.call();
+      }
+    }
     _messages.addAll(messages);
     _wake();
   }
@@ -243,6 +268,7 @@ class PocketClient {
     Duration stallTimeout = const Duration(seconds: 15),
   }) => _exclusive(() async {
     Trace.note('download ${recording.date}/${recording.name}');
+    if (recordingName != null) throw const PocketBusy(_recordingNow);
     final assembler = AudioAssembler();
     var total = 0;
     final audio = link.audio.listen((packet) {
@@ -326,6 +352,16 @@ class PocketClient {
         'kept ${mp3.length}, ${assembler.verified ? 'audio checks out' : 'audio broken'}, '
         '${ended() ? 'end signal seen' : 'no end signal'}',
       );
+      if (recordingName != null) throw const PocketBusy(_recordingNow);
+      if (!assembler.verified && assembler.received > total) {
+        // More than the file: almost certainly live audio from a recording
+        // that was already running when the app connected.
+        throw PocketBusy(
+          'The Pocket sent more than the recording '
+          '(${assembler.received} of $total bytes). It is probably '
+          'recording: stop the recording, then try again.',
+        );
+      }
       if (!assembler.verified && assembler.received != total) {
         throw PocketException(
           'Received ${assembler.received} bytes but the Pocket announced '
@@ -377,6 +413,7 @@ class PocketClient {
     Duration joinTimeout = const Duration(seconds: 75),
     Duration idleTimeout = const Duration(seconds: 15),
   }) => _exclusive(() async {
+    if (recordingName != null) throw const PocketBusy(_recordingNow);
     Socket? socket;
     Timer? heartbeat;
     Timer? statusPoll;

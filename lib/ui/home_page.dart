@@ -115,10 +115,12 @@ class _PocketCard extends StatelessWidget {
             ? '${((status!.totalMb! - status.freeMb!) / 1024).toStringAsFixed(1)}'
                   ' of ${(status.totalMb! / 1024).toStringAsFixed(0)} GB used'
             : null;
-        detail = [
-          if (status?.battery != null) 'Battery ${status!.battery}%',
-          ?used,
-        ].join(' · ');
+        detail = state.pocketRecording
+            ? 'Recording now. Stop it to download.'
+            : [
+                if (status?.battery != null) 'Battery ${status!.battery}%',
+                ?used,
+              ].join(' · ');
         action = Row(
           mainAxisSize: MainAxisSize.min,
           children: [

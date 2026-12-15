@@ -101,6 +101,9 @@ class FakePocket implements PocketLink {
   Future<void> setAudioSubscribed(bool subscribed) async =>
       _audioSubscribed = subscribed;
 
+  /// Something the Pocket says by itself, such as a recording starting.
+  void say(String message) => _say(message);
+
   void _say(String message) {
     if (!isOpen) return;
     for (var i = 0; i < repeatReplies; i++) {
@@ -114,7 +117,9 @@ class FakePocket implements PocketLink {
     received.add(text);
     if (!text.startsWith('APP&')) return;
     // Answer after the write returns, as a real device does.
-    unawaited(Future<void>.delayed(Duration.zero, () => _handle(text.substring(4))));
+    unawaited(
+      Future<void>.delayed(Duration.zero, () => _handle(text.substring(4))),
+    );
   }
 
   Future<void> _handle(String command) async {
@@ -126,7 +131,9 @@ class FakePocket implements PocketLink {
         _say('MCU&SK&OK');
         _say('MCU&WIFIO');
         // A newly paired device drops the connection about a second later.
-        unawaited(Future<void>.delayed(const Duration(milliseconds: 50), close));
+        unawaited(
+          Future<void>.delayed(const Duration(milliseconds: 50), close),
+        );
       } else if (sent == key) {
         _authed = true;
         _say('MCU&SK&OK');
@@ -227,8 +234,7 @@ class FakePocket implements PocketLink {
           at + 244 < end ? at + 244 : end,
         );
         packets.add(packet);
-        final closesFullBlock =
-            at + 244 >= end && end - block == kBleBlockSize;
+        final closesFullBlock = at + 244 >= end && end - block == kBleBlockSize;
         if (duplicateBlockTails && closesFullBlock) packets.add(packet);
       }
     }

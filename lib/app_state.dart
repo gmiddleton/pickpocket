@@ -99,6 +99,9 @@ class AppState extends ChangeNotifier {
   bool get isSetUp => settings.sessionKey != null;
   bool get isConnected => connection == Connection.on;
 
+  /// Whether the Pocket has said it is recording right now.
+  bool get pocketRecording => _client?.recordingName != null;
+
   /// Whether the phone's Bluetooth is switched off, as far as is known.
   bool bluetoothOff = false;
 
@@ -235,6 +238,13 @@ class AppState extends ChangeNotifier {
         ..deviceName = found.name;
       store.saveSettings();
       _client = client;
+      client.onRecordingChanged = () {
+        notifyListeners();
+        // A finished recording is ready to list a moment after it stops.
+        if (client.recordingName == null) {
+          Future<void>.delayed(const Duration(seconds: 1), refresh);
+        }
+      };
       connection = Connection.on;
       unawaited(
         client.link.closed.then((_) {
@@ -346,6 +356,8 @@ class AppState extends ChangeNotifier {
         store.saveAudio(item.recording, mp3);
         item.saved = true;
         return;
+      } on PocketBusy {
+        rethrow;
       } on PocketException catch (error) {
         last = error;
         await Future<void>.delayed(const Duration(seconds: 2));
@@ -387,6 +399,8 @@ class AppState extends ChangeNotifier {
       store.saveAudio(item.recording, mp3);
       item.saved = true;
       return true;
+    } on PocketBusy {
+      rethrow;
     } on PocketException catch (error) {
       _wifiGaveUp = true;
       _notice('Wi-Fi transfer did not work ($error). Using Bluetooth.');
