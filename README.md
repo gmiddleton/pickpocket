@@ -34,9 +34,31 @@ in with the app's rename feature.
 
 That is the whole app: one list, one button per recording.
 
-> pickpocket is an independent project and is not affiliated with the makers
-> of Pocket. Only record people who know they are being recorded, and check
-> the law where you live.
+## Disclaimer
+
+pickpocket is an unofficial, independent, open-source project. It is not
+made, endorsed or supported by the makers of Pocket, and "Pocket" is their
+name, used here only to say which recorder the app works with.
+
+- **It does not use an official interface.** The app talks to the recorder
+  using a protocol worked out by the community
+  ([pocket-libre](https://github.com/shahcolate/pocket-libre)), not one the
+  manufacturer has published. A firmware update could stop it working at any
+  time.
+- **Pairing replaces the official app's connection.** Once paired with
+  pickpocket, the official app cannot connect until you reset the Pocket and
+  pair it there again. Your recordings stay on the device either way.
+- **Use it at your own risk.** The software comes with no warranty (see the
+  [licence](LICENSE)). Nobody involved in this project is responsible for
+  lost recordings or for any effect on your device, your warranty or your
+  agreement with the manufacturer. Check their terms yourself if that
+  matters to you.
+- **Deleting is permanent.** "Delete from Pocket" removes the recording from
+  the device for good.
+- **Recording people has rules.** Only record people who know they are being
+  recorded, and check the law where you live.
+- **Transcripts contain mistakes.** Check anything important against the
+  audio.
 
 ## Status
 
