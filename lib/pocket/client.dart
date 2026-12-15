@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'link.dart';
 import 'protocol.dart';
+import 'trace.dart';
 import 'wifi_join.dart';
 
 class PocketException implements Exception {
@@ -51,7 +52,9 @@ class PocketClient {
   // ── Plumbing ───────────────────────────────────────────────────────────
 
   void _onReply(Uint8List data) {
-    _messages.addAll(splitMessages(ascii.decode(data, allowInvalid: true)));
+    final messages = splitMessages(ascii.decode(data, allowInvalid: true));
+    messages.forEach(Trace.got);
+    _messages.addAll(messages);
     _wake();
   }
 
@@ -67,6 +70,7 @@ class PocketClient {
 
   Future<void> _write(String command) {
     if (!link.isOpen) throw const PocketException('The Pocket disconnected.');
+    Trace.sent(command);
     return link.write(ascii.encode('APP&$command'));
   }
 
@@ -238,11 +242,15 @@ class PocketClient {
     void Function(int received, int total)? onProgress,
     Duration stallTimeout = const Duration(seconds: 15),
   }) => _exclusive(() async {
+    Trace.note('download ${recording.date}/${recording.name}');
     final assembler = AudioAssembler();
     var total = 0;
     final audio = link.audio.listen((packet) {
+      Trace.audio(packet);
       assembler.add(packet);
-      if (total > 0) onProgress?.call(assembler.received, total);
+      if (total > 0 && assembler.received <= total) {
+        onProgress?.call(assembler.received, total);
+      }
       _wake();
     });
     try {
@@ -294,8 +302,9 @@ class PocketClient {
       // while data keeps arriving, keep waiting.
       quiet.reset();
       last = assembler.received;
+      final extra = Stopwatch()..start();
       while (!ended() && quiet.elapsed < const Duration(seconds: 2)) {
-        if (!link.isOpen) break;
+        if (!link.isOpen || extra.elapsed > const Duration(seconds: 20)) break;
         if (assembler.received != last) {
           last = assembler.received;
           quiet.reset();
@@ -312,6 +321,11 @@ class PocketClient {
       // The audio is judged by its own structure. The byte count only
       // decides when that check cannot (a file that is not plain MP3).
       final mp3 = assembler.build();
+      Trace.note(
+        'announced $total, received ${assembler.received}, '
+        'kept ${mp3.length}, ${assembler.verified ? 'audio checks out' : 'audio broken'}, '
+        '${ended() ? 'end signal seen' : 'no end signal'}',
+      );
       if (!assembler.verified && assembler.received != total) {
         throw PocketException(
           'Received ${assembler.received} bytes but the Pocket announced '
@@ -319,6 +333,11 @@ class PocketClient {
         );
       }
       return mp3;
+    } catch (error) {
+      Trace.note(
+        'download failed: $error (${assembler.received} bytes so far)',
+      );
+      rethrow;
     } finally {
       await audio.cancel();
       if (link.isOpen) {

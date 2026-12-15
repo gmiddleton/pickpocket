@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:universal_ble/universal_ble.dart';
 
 import 'protocol.dart';
+import 'trace.dart';
 
 /// The connection to a Pocket, reduced to what the protocol needs. The app
 /// uses [BleLink]; tests use a fake device.
@@ -105,8 +106,11 @@ class BleLink implements PocketLink {
       await UniversalBle.discoverServices(deviceId);
       try {
         // Android starts at 23 bytes; the others negotiate by themselves.
-        await UniversalBle.requestMtu(deviceId, 247);
-      } catch (_) {}
+        final mtu = await UniversalBle.requestMtu(deviceId, 247);
+        Trace.note('connected, packet size limit (MTU) $mtu');
+      } catch (error) {
+        Trace.note('connected, MTU request failed: $error');
+      }
       link._subscriptions.add(
         UniversalBle.characteristicValueStream(
           deviceId,
@@ -157,9 +161,12 @@ class BleLink implements PocketLink {
   );
 
   @override
-  Future<void> setAudioSubscribed(bool subscribed) => subscribed
-      ? UniversalBle.subscribeNotifications(deviceId, kService, kAudioChar)
-      : UniversalBle.unsubscribe(deviceId, kService, kAudioChar);
+  Future<void> setAudioSubscribed(bool subscribed) {
+    Trace.note(subscribed ? 'audio on' : 'audio off');
+    return subscribed
+        ? UniversalBle.subscribeNotifications(deviceId, kService, kAudioChar)
+        : UniversalBle.unsubscribe(deviceId, kService, kAudioChar);
+  }
 
   @override
   Future<void> close() async {

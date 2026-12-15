@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../pocket/protocol.dart';
+import '../pocket/trace.dart';
 import 'deliver.dart';
 import 'setup_sheet.dart';
 import 'transcript_page.dart';
@@ -555,6 +558,20 @@ class _SettingsSheet extends StatelessWidget {
                     icon: const Icon(Icons.bluetooth_disabled),
                     label: const Text('Forget this Pocket'),
                   ),
+                TextButton.icon(
+                  onPressed: () => deliver(context, () async {
+                    final file = File(
+                      '${Directory.systemTemp.path}/pickpocket-log.txt',
+                    );
+                    return file.writeAsString(
+                      'pickpocket log, ${DateTime.now()}\n'
+                      'Pocket firmware: ${state.status?.firmware ?? 'unknown'}\n'
+                      '${Trace.text()}\n',
+                    );
+                  }, mimeType: 'text/plain'),
+                  icon: const Icon(Icons.bug_report_outlined),
+                  label: const Text('Share a log of the Pocket connection'),
+                ),
                 const SizedBox(height: 4),
                 Text(
                   'Everything happens on this device. Audio and transcripts '
