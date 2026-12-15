@@ -27,6 +27,13 @@ const String kModelListUrl =
 const int kModelListFormat = 1;
 const Set<String> kEngines = {'nemo_transducer'};
 
+/// The same for the optional model that writes summaries: its list is
+/// `summary_model.json`, and it is one file.
+const String kSummaryListUrl =
+    'https://raw.githubusercontent.com/gmiddleton/pickpocket/main/summary_model.json';
+const Set<String> kSummaryEngines = {'gguf'};
+const List<String> kSummaryFiles = ['summary.gguf'];
+
 /// The files every model set must have, under these exact names.
 const List<String> kModelFiles = [
   'encoder.onnx',
@@ -59,21 +66,25 @@ class ModelSet {
 
   /// Reads a model list. Returns null for one this app cannot use, and
   /// throws [FormatException] for one that is malformed.
-  static ModelSet? parse(String text) {
+  static ModelSet? parse(
+    String text, {
+    Set<String> engines = kEngines,
+    List<String> names = kModelFiles,
+  }) {
     final Object? decoded = jsonDecode(text);
     if (decoded is! Map<String, Object?>) {
       throw const FormatException('The model list is not an object.');
     }
     if (decoded['format'] != kModelListFormat) return null;
     final engine = decoded['engine'];
-    if (engine is! String || !kEngines.contains(engine)) return null;
+    if (engine is! String || !engines.contains(engine)) return null;
     final version = decoded['version'];
     final listed = decoded['files'];
     if (version is! int || version < 1 || listed is! Map<String, Object?>) {
       throw const FormatException('The model list is missing fields.');
     }
     final files = <ModelFile>[];
-    for (final name in kModelFiles) {
+    for (final name in names) {
       final entry = listed[name];
       if (entry is! Map<String, Object?>) {
         throw FormatException('The model list has no $name.');
@@ -103,9 +114,14 @@ class ModelSet {
 
 /// Where a ready model set is on disk.
 class ModelPaths {
-  const ModelPaths(this.directory, {this.version = 0});
+  const ModelPaths(
+    this.directory, {
+    this.version = 0,
+    this.names = kModelFiles,
+  });
   final String directory;
   final int version;
+  final List<String> names;
 
   String _file(String name) => '$directory${Platform.pathSeparator}$name';
   String get encoder => _file('encoder.onnx');
@@ -114,8 +130,9 @@ class ModelPaths {
   String get tokens => _file('tokens.txt');
   String get segmentation => _file('segmentation.onnx');
   String get embedding => _file('embedding.onnx');
+  String get summary => _file('summary.gguf');
 
-  bool get complete => kModelFiles.every((n) => File(_file(n)).existsSync());
+  bool get complete => names.every((n) => File(_file(n)).existsSync());
 }
 
 class ModelDownloadFailed implements Exception {
@@ -129,13 +146,35 @@ class ModelDownloadFailed implements Exception {
 /// folder counts only once it holds `ready.json`, which is written after
 /// every file has been checked.
 class ModelStore {
-  ModelStore(this.root, {HttpClient? client})
-    : _client =
-          client ??
-          (HttpClient()..findProxy = HttpClient.findProxyFromEnvironment);
+  ModelStore(
+    this.root, {
+    HttpClient? client,
+    this.engines = kEngines,
+    this.names = kModelFiles,
+    this.listUrl = kModelListUrl,
+  }) : _client =
+           client ??
+           (HttpClient()..findProxy = HttpClient.findProxyFromEnvironment);
+
+  /// A store for the summary model, which lives apart from the speech
+  /// models and is updated on its own.
+  ModelStore.summary(Directory root, {HttpClient? client})
+    : this(
+        root,
+        client: client,
+        engines: kSummaryEngines,
+        names: kSummaryFiles,
+        listUrl: kSummaryListUrl,
+      );
 
   final Directory root;
   final HttpClient _client;
+  final Set<String> engines;
+  final List<String> names;
+  final String listUrl;
+
+  ModelPaths _paths(int version) =>
+      ModelPaths(_dir(version).path, version: version, names: names);
 
   String get _sep => Platform.pathSeparator;
   Directory _dir(int version) => Directory('${root.path}${_sep}v$version');
@@ -159,7 +198,7 @@ class ModelStore {
   /// The newest model set that is fully downloaded, or null.
   ModelPaths? current() {
     for (final version in _readyVersions().reversed) {
-      final paths = ModelPaths(_dir(version).path, version: version);
+      final paths = _paths(version);
       if (paths.complete) return paths;
     }
     return null;
@@ -186,12 +225,17 @@ class ModelStore {
     }
   }
 
+  /// Deletes every set here, downloaded or half downloaded.
+  void removeAll() {
+    if (root.existsSync()) root.deleteSync(recursive: true);
+  }
+
   /// Fetches the published model list. Returns it only if this app can use
   /// it and it is newer than [than]; any failure is "nothing new".
   Future<ModelSet?> newer(int than, {Uri? listUrl}) async {
     try {
       final request = await _client
-          .getUrl(listUrl ?? Uri.parse(kModelListUrl))
+          .getUrl(listUrl ?? Uri.parse(this.listUrl))
           .timeout(const Duration(seconds: 15));
       final response = await request.close().timeout(
         const Duration(seconds: 15),
@@ -204,7 +248,7 @@ class ModelStore {
           .decodeStream(response)
           .timeout(const Duration(seconds: 15));
       if (text.length > 100000) return null;
-      final set = ModelSet.parse(text);
+      final set = ModelSet.parse(text, engines: engines, names: names);
       return set != null && set.version > than ? set : null;
     } catch (_) {
       return null;
@@ -231,7 +275,7 @@ class ModelStore {
       onProgress?.call(before / set.bytes);
     }
     _ready(set.version).writeAsStringSync(set.json, flush: true);
-    return ModelPaths(dir.path, version: set.version);
+    return _paths(set.version);
   }
 
   /// [download] on a thread of its own. On the app's main thread the
@@ -254,8 +298,8 @@ class ModelStore {
       switch (message) {
         case final double fraction:
           onProgress?.call(fraction);
-        case ('ready', final String directory):
-          done.complete(ModelPaths(directory, version: set.version));
+        case ('ready', String _):
+          done.complete(_paths(set.version));
         case ('failed', final String reason):
           done.completeError(ModelDownloadFailed(reason));
         case [final Object error, ...]:
@@ -297,10 +341,7 @@ class ModelStore {
     } on ModelDownloadFailed catch (error) {
       port.send(('failed', error.message));
     } on FileSystemException catch (error) {
-      port.send((
-        'failed',
-        'Could not save the speech model (${error.message}).',
-      ));
+      port.send(('failed', 'Could not save the model (${error.message}).'));
     } finally {
       store.close();
     }

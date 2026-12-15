@@ -16,8 +16,14 @@ Future<void> main() async {
   final state = AppState(
     await Store.open(),
     builtInModels: ModelSet.parse(await rootBundle.loadString('models.json')),
+    builtInSummaryModel: ModelSet.parse(
+      await rootBundle.loadString('summary_model.json'),
+      engines: kSummaryEngines,
+      names: kSummaryFiles,
+    ),
   );
   unawaited(state.loadModels());
+  unawaited(state.loadSummaryModel());
   state.watchBluetooth(BleLink.switchedOff);
   runApp(PickpocketApp(state: state));
 }

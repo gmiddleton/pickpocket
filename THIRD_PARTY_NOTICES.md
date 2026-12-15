@@ -47,11 +47,19 @@ SOFTWARE.
 | [pyannote segmentation 3.0](https://huggingface.co/pyannote/segmentation-3.0) | pyannote | MIT |
 | [3D-Speaker ERes2Net](https://github.com/modelscope/3D-Speaker) | Alibaba DAMO Academy | Apache-2.0 |
 
+## Summary model (optional; downloaded by the app when the user asks)
+
+| Model | By | Licence |
+|---|---|---|
+| [Qwen3 4B Instruct 2507](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507), as a [GGUF file from Unsloth](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF) | Alibaba Cloud | Apache-2.0 |
+
 ## Libraries
 
 | Library | Licence |
 |---|---|
 | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) | Apache-2.0 |
+| [llamadart](https://github.com/leehack/llamadart) | MIT |
+| [llama.cpp](https://github.com/ggml-org/llama.cpp) | MIT |
 | [minimp3](https://github.com/lieff/minimp3) | CC0-1.0 |
 | [universal_ble](https://github.com/Navideck/universal_ble) | BSD-3-Clause |
 | [audioplayers](https://github.com/bluefireteam/audioplayers) | MIT |

@@ -160,7 +160,15 @@ class _Body extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         itemCount: transcript.turns.length + 1,
         itemBuilder: (context, index) {
-          if (index == 0) return _Speakers(state: state, item: item);
+          if (index == 0) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _Speakers(state: state, item: item),
+                _Summary(state: state, item: item),
+              ],
+            );
+          }
           final turn = transcript.turns[index - 1];
           return _TurnView(
             turn: turn,
@@ -315,5 +323,133 @@ class _Speakers extends StatelessWidget {
       ),
     );
     if (name != null) state.renameSpeaker(item, speaker, name);
+  }
+}
+
+/// The summary, or the way to get one. Summaries come from a language model
+/// that runs on the phone: a large download the first time, and never as
+/// good as a person's notes, which the card says.
+class _Summary extends StatelessWidget {
+  const _Summary({required this.state, required this.item});
+  final AppState state;
+  final Item item;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final summary = item.transcript?.summary;
+    final wanted = state.summaryWanted;
+    final Widget child;
+    if (state.summaryDownloading && wanted != null) {
+      final megabytes = (wanted.bytes / 1000000).round();
+      child = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Downloading the summary model: '
+            '${(state.summaryProgress * megabytes).round()} of '
+            '$megabytes MB. Keep the app open.',
+            style: text.bodySmall,
+          ),
+          const SizedBox(height: 8),
+          LinearProgressIndicator(value: state.summaryProgress),
+        ],
+      );
+    } else if (summary == null) {
+      child = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (state.summaryError != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                state.summaryError!,
+                style: TextStyle(color: scheme.error),
+              ),
+            ),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.summarize_outlined),
+            label: const Text('Summarise'),
+            onPressed: item.busy ? null : () => _summarise(context),
+          ),
+        ],
+      );
+    } else {
+      child = Card(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 4, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: Text('Summary', style: text.titleSmall)),
+                  IconButton(
+                    tooltip: 'Summarise again',
+                    icon: const Icon(Icons.replay, size: 20),
+                    onPressed: item.busy ? null : () => _summarise(context),
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: Text(
+                  summary,
+                  style: text.bodyMedium?.copyWith(height: 1.45),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: Text(
+                  kSummaryWarning,
+                  style: text.bodySmall?.copyWith(color: scheme.outline),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return Padding(padding: const EdgeInsets.only(bottom: 20), child: child);
+  }
+
+  Future<void> _summarise(BuildContext context) async {
+    if (state.hasSummaryModel) {
+      state.summarise(item);
+      return;
+    }
+    final wanted = state.summaryWanted;
+    if (wanted == null) return;
+    final gigabytes = (wanted.bytes / 1e9).toStringAsFixed(1);
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Download the summary model?'),
+        content: Text(
+          'Summaries are written on this phone by a small AI model '
+          '(${wanted.name}), so nothing leaves the phone. Because the model '
+          'is small, a summary may not be great: it can miss things or get '
+          'them wrong.\n\n'
+          'The model is a one-time download of $gigabytes GB; use Wi-Fi. It '
+          'needs a phone with 8 GB of memory or more. A short conversation '
+          'takes a minute or so; an hour-long recording can take a quarter '
+          'of an hour or more.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Not now'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Download'),
+          ),
+        ],
+      ),
+    );
+    if (go == true) state.downloadSummaryModel(then: item);
   }
 }

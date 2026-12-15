@@ -48,6 +48,10 @@ String transcriptToHtml(
   .name { font-weight: 650; }
   .time { color: var(--muted); margin-left: .5em; font-variant-numeric: tabular-nums; }
   .turn p { margin: 0; overflow-wrap: anywhere; }
+  .summary { margin: 0 0 1.5rem; padding: .8rem 1rem; border: 1px solid var(--line); border-radius: .6rem; break-inside: avoid; }
+  .summary h2 { font-size: 1rem; margin: 0 0 .4rem; }
+  .summary p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .summary small { display: block; color: var(--muted); margin-top: .6rem; }
   footer { color: var(--muted); font-size: .8rem; margin-top: 2.5rem; }
 </style>
 </head>
@@ -73,6 +77,14 @@ String transcriptToHtml(
       );
     }
     out.writeln('</div>');
+  }
+
+  final summary = transcript.summary;
+  if (summary != null && summary.isNotEmpty) {
+    out.writeln(
+      '<section class="summary"><h2>Summary</h2><p>${_e(summary)}</p>'
+      '<small>${_e(kSummaryWarning)}</small></section>',
+    );
   }
 
   if (transcript.turns.isEmpty) {

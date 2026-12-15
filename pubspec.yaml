@@ -22,6 +22,7 @@ dependencies:
   ffi: ^2.2.0
   crypto: ^3.0.8
   audioplayers: ^6.8.1
+  llamadart: ^0.30.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -33,3 +34,4 @@ flutter:
   # The list of speech models the app downloads on first launch.
   assets:
     - models.json
+    - summary_model.json
