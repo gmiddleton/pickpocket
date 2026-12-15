@@ -1,10 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
-import '../pocket/protocol.dart';
 
-/// First-run setup: either type the session key the Pocket already has, or
-/// reset the Pocket and let pickpocket give it a new one.
+/// First-run setup: reset the Pocket and let pickpocket give it a new key.
 Future<void> showSetup(BuildContext context, AppState state) =>
     showModalBottomSheet<void>(
       context: context,
@@ -22,14 +20,7 @@ class _Setup extends StatefulWidget {
 }
 
 class _SetupState extends State<_Setup> {
-  final _key = TextEditingController();
   bool _pairing = false;
-
-  @override
-  void dispose() {
-    _key.dispose();
-    super.dispose();
-  }
 
   Future<void> _pair() async {
     setState(() => _pairing = true);
@@ -42,7 +33,6 @@ class _SetupState extends State<_Setup> {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final valid = isValidSessionKey(_key.text.trim());
     return Padding(
       padding: EdgeInsets.fromLTRB(
         20,
@@ -57,8 +47,6 @@ class _SetupState extends State<_Setup> {
           children: [
             Text('Set up your Pocket', style: text.titleLarge),
             const SizedBox(height: 16),
-            Text('Start fresh', style: text.titleMedium),
-            const SizedBox(height: 4),
             const Text(
               'Reset the Pocket, then pair it here. Recordings stay on it, '
               'but the official app will stop connecting until you reset the '
@@ -67,6 +55,12 @@ class _SetupState extends State<_Setup> {
               '2. Press and hold until the blinking stops: the light '
               'pulses blue.\n'
               '3. Tap Pair.',
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'If the triple-click does nothing, start a recording first so '
+              'the light is blue, then triple-click.',
+              style: text.bodySmall,
             ),
             const SizedBox(height: 12),
             FilledButton.icon(
@@ -78,36 +72,6 @@ class _SetupState extends State<_Setup> {
                     )
                   : const Icon(Icons.bluetooth_searching),
               label: Text(_pairing ? 'Pairing…' : 'Pair'),
-            ),
-            const Divider(height: 40),
-            Text('Or use your existing key', style: text.titleMedium),
-            const SizedBox(height: 4),
-            const Text(
-              'To keep using the official app as well, enter the '
-              '16-character session key it paired your Pocket with. '
-              'The README explains how to find it.',
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _key,
-              maxLength: 16,
-              autocorrect: false,
-              enableSuggestions: false,
-              decoration: const InputDecoration(
-                labelText: 'Session key',
-                border: OutlineInputBorder(),
-              ),
-              onChanged: (_) => setState(() {}),
-            ),
-            FilledButton.tonal(
-              onPressed: valid && !_pairing
-                  ? () {
-                      widget.state.useSessionKey(_key.text.trim());
-                      Navigator.pop(context);
-                      widget.state.connect();
-                    }
-                  : null,
-              child: const Text('Save and connect'),
             ),
           ],
         ),

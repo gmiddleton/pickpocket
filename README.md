@@ -68,22 +68,19 @@ repository's first commit.
 
 ### 1. Pair your Pocket
 
-A Pocket only talks to an app that knows its 16-character *session key*. Tap
-**Set up** and pick one of two ways:
-
-**Start fresh (easiest).** Reset the Pocket and let pickpocket give it a new
-key. Recordings stay on the device.
+A Pocket only talks to an app that knows its *session key*. Tap **Set up**,
+reset the Pocket, and pickpocket gives it a new key. Recordings stay on the
+device.
 
 1. Triple-click the side button: the light blinks red.
 2. Press and hold until the blinking stops: the light pulses blue.
 3. Tap **Pair**.
 
+If the triple-click does nothing, start a recording first so the light is
+blue, then triple-click.
+
 After this the official app can no longer connect until you reset the Pocket
 again and pair it there (which in turn locks pickpocket out).
-
-**Use your existing key.** To keep the official app working too, enter the key
-it already uses. You have to capture it once from a Bluetooth log;
-[pocket-libre explains how](https://github.com/shahcolate/pocket-libre#getting-your-session-key).
 
 ### 2. Connect
 

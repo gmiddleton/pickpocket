@@ -12,10 +12,13 @@ up. Read this first, then `README.md` for the user-facing description.
 > describes that first commit, not the current tree. `flutter test` still
 > runs on a Linux or macOS computer; only the app itself is Android-only.
 
-The single most important fact: **nothing here has ever talked to a real
-Pocket device.** The device code is written from another project's protocol
-notes and passes tests against a simulated device. The first hardware run is
-the next real milestone and will probably surface bugs.
+**First hardware run, 15 December 2026:** the owner installed the Android
+APK and reported that it works with their real Pocket. They did not say which
+steps they tried, so treat pairing as confirmed and the rest (Wi-Fi transfer,
+delete) as still unverified. Two findings: the reset triple-click only worked
+while the Pocket was recording (now a tip on the pairing screen), and the
+owner found the transcription quality "really bad" with Whisper base.
+Sections below that say nothing has run on hardware predate this.
 
 ## 1. Goal
 
@@ -100,10 +103,11 @@ Keep these unless there is a reason not to; each was a deliberate choice.
   status.
 - Device-supplied dates and names become file paths, so `isSafeId` rejects
   anything outside `[A-Za-z0-9._-]`.
-- **Pairing**: either the user types the existing 16-character session key,
-  or resets the Pocket and the app generates a key (the device adopts the
+- **Pairing**: the user resets the Pocket and the app generates a key. The
+  screen for typing an existing key was removed at the owner's request
+  (`AppState.useSessionKey` remains for tests). (The device adopts the
   first key sent after a hardware reset, then drops the link about 1 s
-  later; the app reconnects).
+  later; the app reconnects.)
 - Session key is stored unencrypted in `settings.json` in the app's private
   folder. Judged acceptable because the key also travels unencrypted over
   BLE. `flutter_secure_storage` was avoided to keep Linux dependencies down.

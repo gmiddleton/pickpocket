@@ -4,6 +4,12 @@ name: build
 
 on:
   workflow_dispatch:
+    inputs:
+      whisper:
+        description: Speech model (bigger is more accurate, slower, and a larger app)
+        type: choice
+        options: [tiny, base, small]
+        default: base
   push:
     branches: [main]
     tags: ['v*']
@@ -35,14 +41,14 @@ jobs:
         with: { distribution: temurin, java-version: '21' }
       - run: flutter pub get
       - name: Fetch speech models
-        run: dart run tool/fetch_models.dart
+        run: dart run tool/fetch_models.dart --whisper ${{ inputs.whisper || 'base' }}
       - name: Android APK
         run: |
           flutter build apk --release --target-platform android-arm64
           mkdir out && cp build/app/outputs/flutter-apk/app-release.apk out/pickpocket-android-arm64.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: pickpocket-android
+          name: pickpocket-android-${{ inputs.whisper || 'base' }}
           path: out/*
       - uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/v')

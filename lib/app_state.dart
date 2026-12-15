@@ -94,8 +94,9 @@ class AppState extends ChangeNotifier {
       item.recording = recording;
       item.onPocket = remote.containsKey(id);
       item.saved = local.containsKey(id);
-      item.transcript =
-          item.saved ? item.transcript ?? store.loadTranscript(recording) : null;
+      item.transcript = item.saved
+          ? item.transcript ?? store.loadTranscript(recording)
+          : null;
     }
     items = _items.values.toList()
       ..sort((a, b) => b.recording.compareTo(a.recording));
@@ -104,7 +105,7 @@ class AppState extends ChangeNotifier {
 
   // ── Connecting ─────────────────────────────────────────────────────────
 
-  /// Saves a session key the user already has (the one the vendor app uses).
+  /// Saves a known session key. The app has no screen for this; tests use it.
   void useSessionKey(String key) {
     settings.sessionKey = key;
     store.saveSettings();
@@ -138,7 +139,9 @@ class AppState extends ChangeNotifier {
     try {
       connection = Connection.searching;
       notifyListeners();
-      final found = await (findPocket ?? _find)(pairNew ? null : settings.deviceId);
+      final found = await (findPocket ?? _find)(
+        pairNew ? null : settings.deviceId,
+      );
       if (found == null) {
         _notice(
           'No Pocket found. Press its button to wake it, and close the '
@@ -164,7 +167,8 @@ class AppState extends ChangeNotifier {
               ? (pairNew
                     ? 'This Pocket already has a key. Reset it first: '
                           'triple-click the side button, then hold it until '
-                          'the red blinking stops.'
+                          'the red blinking stops. If the triple-click does '
+                          'nothing, start a recording first.'
                     : 'The Pocket refused the session key.')
               : 'The Pocket did not answer. Try again.',
         );
@@ -413,8 +417,18 @@ class AppState extends ChangeNotifier {
     final t = r.startedAt?.toLocal();
     if (t == null) return 'Recording ${r.name}';
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     String two(int v) => v.toString().padLeft(2, '0');
     return 'Recording ${t.day} ${months[t.month - 1]} ${t.year}, '
