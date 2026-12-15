@@ -295,16 +295,12 @@ class _Row extends StatelessWidget {
               if (done)
                 PopupMenuItem(
                   value: _Action.html,
-                  child: Text(
-                    isMobile
-                        ? 'Share transcript (HTML)'
-                        : 'Save transcript as HTML…',
-                  ),
+                  child: Text('Share transcript (HTML)'),
                 ),
               if (item.saved)
-                PopupMenuItem(
+                const PopupMenuItem(
                   value: _Action.audio,
-                  child: Text(isMobile ? 'Share audio (MP3)' : 'Save audio…'),
+                  child: Text('Share audio (MP3)'),
                 ),
               if (!item.saved && canFetch)
                 const PopupMenuItem(
@@ -502,14 +498,9 @@ class _SettingsSheet extends StatelessWidget {
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Use Wi-Fi for long recordings'),
-                    subtitle: Text(
-                      isMobile
-                          ? 'Much faster for recordings over 15 minutes. '
-                                'Android asks you to allow the Pocket\'s '
-                                'network.'
-                          : 'Much faster for recordings over 15 minutes. '
-                                'This computer\'s Wi-Fi leaves your network '
-                                'during the transfer and returns afterwards.',
+                    subtitle: const Text(
+                      'Much faster for recordings over 15 minutes. '
+                      'Android asks you to allow the Pocket\'s network.',
                     ),
                     value: settings.wifi,
                     onChanged: (value) {

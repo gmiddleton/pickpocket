@@ -3,6 +3,15 @@
 Written 15 December 2026 for a new session (Claude Code) picking this project
 up. Read this first, then `README.md` for the user-facing description.
 
+> **Scope change, 15 December 2026: Android only for now.** The owner asked
+> for the Android app first. The `ios/`, `macos/`, `windows/` and `linux/`
+> folders, the desktop Wi-Fi joiners (`nmcli`, `netsh`), the desktop Save
+> dialog (`file_selector`), `tool/make_deb.sh` and the non-Android CI jobs
+> were removed. They are all in this repository's first commit if the other
+> platforms come back. Where the text below mentions those platforms, it
+> describes that first commit, not the current tree. `flutter test` still
+> runs on a Linux or macOS computer; only the app itself is Android-only.
+
 The single most important fact: **nothing here has ever talked to a real
 Pocket device.** The device code is written from another project's protocol
 notes and passes tests against a simulated device. The first hardware run is
@@ -180,7 +189,6 @@ Keep these unless there is a reason not to; each was a deliberate choice.
 
 ### Known issues and rough edges
 
-- **Not a git repository yet.** No commits exist.
 - **Memory**: the whole recording is held as float PCM twice during
   diarization (about 8 MB per minute). Two hours needs about 1 GB.
 - **Android APK ships sherpa-onnx libs for armeabi-v7a and x86_64** as well

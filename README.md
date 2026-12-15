@@ -1,9 +1,8 @@
 # pickpocket
 
 Get recordings off a [Pocket](https://heypocket.com) recorder and turn them
-into transcripts that say who said what. One small app for Android, iOS,
-Windows, macOS and Linux. Everything runs on your device: no account, no
-cloud, no subscription.
+into transcripts that say who said what. One small Android app. Everything
+runs on your phone: no account, no cloud, no subscription.
 
 <p>
   <img src="docs/home.png" width="260" alt="Recording list, one being transcribed">
@@ -13,7 +12,7 @@ cloud, no subscription.
 ## What it does
 
 - **Download** recordings from the Pocket over Bluetooth, and long ones
-  over the Pocket's much faster Wi-Fi (Android, Windows, Linux).
+  over the Pocket's much faster Wi-Fi.
 - **Transcribe** them inside the app with a bundled Whisper model, and
   **tell speakers apart** (Speaker 1, Speaker 2, … which you can rename).
 - **Save the audio** as MP3.
@@ -32,30 +31,25 @@ Read this before relying on it.
 
 | Part | State |
 |---|---|
-| Transcription and speaker labels | Run end to end in the Linux build on real two-speaker audio |
-| Linux build, `.deb` packaging | Built and launched |
-| Android build | Builds to an APK |
-| Windows, macOS, iOS builds | Set up, **not yet built or run** by the author |
+| Transcription and speaker labels | Run end to end on real two-speaker audio on a Linux computer, not yet on a phone |
+| Android build | Builds to an APK; **not yet installed on a phone** |
 | Bluetooth link to a real Pocket | **Not yet tried on hardware.** Written from pocket-libre's protocol notes and exercised against a simulated Pocket in the tests |
-| Wi-Fi transfer | **Not yet tried on hardware.** The transfer itself runs against the simulated Pocket over a real TCP connection; joining the Pocket's network (Android, `nmcli`, `netsh`) has not been run at all |
-| Wi-Fi transfer on iOS and macOS | Not implemented; those use Bluetooth |
+| Wi-Fi transfer | **Not yet tried on hardware.** The transfer itself runs against the simulated Pocket over a real TCP connection; joining the Pocket's network has not been run at all |
 
 The first run against a real device is the thing most likely to need a fix.
 If it fails for you, please open an issue with what the app showed.
 
 ## Install
 
-Pre-built apps come from the GitHub Actions workflow in this repository
-(`.github/workflows/build.yml`): run it from the **Actions** tab, or push a tag
-such as `v1.0.0` and the builds are attached to a release.
+The APK comes from the GitHub Actions workflow in this repository
+(`.github/workflows/build.yml`): run it from the **Actions** tab and download
+`pickpocket-android-arm64.apk` from the run, or push a tag such as `v1.0.0`
+and it is attached to a release. On the phone, allow installing from your
+browser or file manager. It needs Android 10 or newer for Wi-Fi transfer.
 
-| Platform | You get | Notes |
-|---|---|---|
-| Android | `pickpocket-android-arm64.apk` | Allow installing from your browser or file manager |
-| Windows | `pickpocket-windows-x64.zip` | Unzip, run `pickpocket.exe` |
-| macOS | `pickpocket-macos.zip` | Unsigned: right-click the app and choose Open the first time |
-| Linux (Debian, Ubuntu) | `pickpocket_1.0.0_amd64.deb` | `sudo apt install ./pickpocket_1.0.0_amd64.deb`; needs BlueZ |
-| iOS | unsigned `.ipa` | Apple only runs apps signed with a developer identity: build from Xcode with your own Apple ID, or use a sideloading tool |
+The app was first written for iOS, Windows, macOS and Linux as well. Those
+were set aside to get Android right first; their code is in this
+repository's first commit.
 
 ## Using it
 
@@ -101,13 +95,8 @@ Good to know:
   Bluetooth, because joining that network takes 15 to 60 seconds. If Wi-Fi
   fails for any reason the app says so and uses Bluetooth instead. You can
   switch it off in Settings.
-  - *Android (10 or newer):* the system asks you to allow the Pocket's
-    network. Your normal connection is left alone.
-  - *Windows and Linux:* the computer's Wi-Fi leaves your network for the
-    transfer and rejoins it afterwards, so anything else using Wi-Fi is
-    interrupted for a minute. A wired connection is not affected. Linux needs
-    NetworkManager.
-  - *iOS and macOS:* Bluetooth only for now.
+  On Android 10 or newer the system asks you to allow the Pocket's network;
+  your normal connection is left alone.
 - **Transcription speed.** On a two-core laptop the default model handles
   about 2.5 minutes of audio per minute. Phones vary.
 - **Long recordings need memory**: about 8 MB per minute of audio while
@@ -121,17 +110,14 @@ Good to know:
 ## Build it yourself
 
 You need [Flutter](https://docs.flutter.dev/get-started/install) (stable,
-3.38 or newer) and the usual toolchain for your target (Android Studio, Xcode,
-Visual Studio with "Desktop development with C++", or on Linux
-`clang cmake ninja-build pkg-config libgtk-3-dev`).
+3.38 or newer) and Android Studio or the Android SDK.
 
 ```sh
 flutter pub get
 dart run tool/fetch_models.dart      # downloads the speech models once
-flutter run                          # or: flutter build apk / ios / windows / macos / linux
+flutter run                          # on a connected phone
+flutter build apk --release --target-platform android-arm64
 ```
-
-On Linux, `bash tool/make_deb.sh` then turns the build into a `.deb`.
 
 ### Choosing the speech model
 
@@ -166,7 +152,7 @@ lib/pocket/      the device protocol: list, download (Bluetooth and Wi-Fi), dele
 lib/speech/      MP3 decoding, speaker separation, Whisper
 lib/ui/          three screens' worth of interface
 lib/export_html.dart   the HTML transcript
-src/pp_mp3.c     MP3 decoder (minimp3), compiled for each platform by hook/build.dart
+src/pp_mp3.c     MP3 decoder (minimp3), compiled by hook/build.dart
 ```
 
 - **Device protocol.** Plain-text commands over Bluetooth LE (`APP&LIST…`,
@@ -174,8 +160,8 @@ src/pp_mp3.c     MP3 decoder (minimp3), compiled for each platform by hook/build
   is only saved if its size matches what the device announced. A deletion is
   confirmed by listing the device again.
 - **Wi-Fi transfer.** Over Bluetooth the app asks the Pocket to raise a
-  hidden Wi-Fi access point and joins it (`lib/pocket/wifi_join.dart`; on
-  Android, `MainActivity.kt`). It opens a TCP connection to the Pocket, asks
+  hidden Wi-Fi access point and joins it (`lib/pocket/wifi_join.dart` and
+  `MainActivity.kt`). It opens a TCP connection to the Pocket, asks
   for the recording as a normal Bluetooth transfer, then tells the Pocket to
   switch that transfer to Wi-Fi. Each recording gets an access-point session
   of its own, which works on every firmware pocket-libre has tested.
@@ -188,14 +174,6 @@ src/pp_mp3.c     MP3 decoder (minimp3), compiled for each platform by hook/build
   unencrypted over Bluetooth, which is how the device works).
 
 Not included, to keep the app simple: summaries, search, and audio playback.
-
-### Help wanted: Wi-Fi on iOS and macOS
-
-Both need a few lines of native code that could not be built or tried here.
-iOS needs `NEHotspotConfiguration` with `hidden = true` and the Hotspot
-Configuration entitlement (a paid Apple developer account); macOS needs
-CoreWLAN, or `networksetup` from an unsandboxed app. Either one only has to
-implement `WifiJoiner` in `lib/pocket/wifi_join.dart`.
 
 ## Credits
 

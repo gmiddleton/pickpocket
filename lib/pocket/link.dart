@@ -33,7 +33,7 @@ class FoundPocket {
   final String name;
 }
 
-/// Bluetooth LE on Android, iOS, macOS, Windows and Linux.
+/// Bluetooth LE, through universal_ble.
 class BleLink implements PocketLink {
   BleLink._(this.deviceId);
 

@@ -16,7 +16,6 @@ dependencies:
   sherpa_onnx: ^2.0.4
   share_plus: ^13.3.1
   path_provider: ^2.1.6
-  file_selector: ^1.1.0
   hooks: ^2.2.0
   native_toolchain_c: ^0.19.6
   code_assets: ^2.2.0

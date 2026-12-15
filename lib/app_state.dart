@@ -54,9 +54,8 @@ class AppState extends ChangeNotifier {
   /// network takes 15 to 60 seconds, so Bluetooth wins for short ones.
   final int wifiMinSeconds;
 
-  /// Whether this platform has a way to join the Pocket's Wi-Fi at all.
-  static bool get wifiPossible =>
-      Platform.isAndroid || Platform.isLinux || Platform.isWindows;
+  /// Whether this device has a way to join the Pocket's Wi-Fi at all.
+  static bool get wifiPossible => Platform.isAndroid;
 
   /// Set after a failed Wi-Fi transfer, so one failure does not cost a long
   /// wait on every recording that follows. Cleared when the app restarts.

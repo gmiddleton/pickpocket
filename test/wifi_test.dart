@@ -195,45 +195,4 @@ void main() {
       expect(pocket.received, isNot(contains('APP&WIFIO')));
     });
   });
-
-  group('desktop joiners', () {
-    test('reads nmcli terse output with escaped colons', () {
-      expect(splitTerse(r'My\:Net:abc-123:wifi:wlan0'), [
-        'My:Net',
-        'abc-123',
-        'wifi',
-        'wlan0',
-      ]);
-    });
-
-    test('reads netsh interfaces in English and German', () {
-      const english = '''
-There is 1 interface on the system:
-
-    Name                   : Wi-Fi
-    Description            : Intel(R) Wi-Fi 6 AX201
-    State                  : connected
-    SSID                   : HomeNet
-    Profile                : HomeNet
-''';
-      expect(parseNetshInterfaces(english).single, {
-        'name': 'Wi-Fi',
-        'state': 'connected',
-        'profile': 'HomeNet',
-      });
-      const german = '''
-    Name                   : WLAN
-    Status                 : Getrennt
-''';
-      expect(parseNetshInterfaces(german).single['state'], 'Getrennt');
-    });
-
-    test('the Windows profile is hidden, WPA2, and escaped', () {
-      final xml = windowsProfile('PKT01_<A&B>', 'pass<1>');
-      expect(xml, contains('<nonBroadcast>true</nonBroadcast>'));
-      expect(xml, contains('<authentication>WPA2PSK</authentication>'));
-      expect(xml, contains('PKT01_&lt;A&amp;B&gt;'));
-      expect(xml, contains('<keyMaterial>pass&lt;1&gt;</keyMaterial>'));
-    });
-  });
 }

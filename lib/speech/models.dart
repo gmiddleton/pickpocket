@@ -38,9 +38,10 @@ const String _assetDir = 'assets/models';
 
 /// Finds the models that ship inside the app.
 ///
-/// On desktop and iOS, bundled assets are ordinary files and are used where
-/// they are. On Android they are packed inside the APK, so they are copied to
-/// app storage once (and again after an update that changes them).
+/// They are packed inside the APK, and the speech library needs file paths,
+/// so they are copied to app storage once (and again after an update that
+/// changes them). PICKPOCKET_MODELS points at a folder of models instead,
+/// which is how the tests find them.
 Future<ModelPaths> locateModels() async {
   final override = Platform.environment['PICKPOCKET_MODELS'];
   if (override != null && ModelPaths(override).complete) {
@@ -48,20 +49,6 @@ Future<ModelPaths> locateModels() async {
   }
 
   final sep = Platform.pathSeparator;
-  final exeDir = File(Platform.resolvedExecutable).parent.path;
-  final assetRoot = switch (Platform.operatingSystem) {
-    'linux' || 'windows' => '$exeDir${sep}data${sep}flutter_assets',
-    'macos' =>
-      '${File(Platform.resolvedExecutable).parent.parent.path}'
-          '/Frameworks/App.framework/Resources/flutter_assets',
-    'ios' => '$exeDir/Frameworks/App.framework/flutter_assets',
-    _ => null,
-  };
-  if (assetRoot != null) {
-    final bundled = ModelPaths('$assetRoot$sep${_assetDir.replaceAll('/', sep)}');
-    if (bundled.complete) return bundled;
-  }
-
   final String manifest;
   try {
     manifest = await rootBundle.loadString('$_assetDir/manifest.json');

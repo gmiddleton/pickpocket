@@ -27,7 +27,7 @@ class TranscriptPage extends StatelessWidget {
             actions: [
               Builder(
                 builder: (context) => IconButton(
-                  tooltip: isMobile ? 'Share audio' : 'Save audio',
+                  tooltip: 'Share audio',
                   icon: const Icon(Icons.audio_file_outlined),
                   onPressed: () => deliver(
                     context,
@@ -39,10 +39,8 @@ class TranscriptPage extends StatelessWidget {
               if (transcript != null)
                 Builder(
                   builder: (context) => IconButton(
-                    tooltip: isMobile
-                        ? 'Share transcript'
-                        : 'Save transcript as HTML',
-                    icon: Icon(isMobile ? Icons.ios_share : Icons.save_alt),
+                    tooltip: 'Share transcript',
+                    icon: const Icon(Icons.share),
                     onPressed: () => deliver(
                       context,
                       () => state.exportHtml(item),
