@@ -101,6 +101,9 @@ class FakePocket implements PocketLink {
   /// Whether the Pocket is recording: it then streams the recording live
   /// to whoever is subscribed to the audio characteristic.
   bool recordingLive = false;
+
+  /// Whether `APP&STO` stops a recording (not known for the real device).
+  bool stopOnCommand = true;
   Timer? _live;
 
   @override
@@ -158,6 +161,11 @@ class FakePocket implements PocketLink {
     if (!_authed) return;
     final parts = command.split('&');
     switch (parts[0]) {
+      case 'STO':
+        if (stopOnCommand && recordingLive) {
+          recordingLive = false;
+          _say('MCU&STO');
+        }
       case 'BAT':
         _say('MCU&BAT&58');
       case 'SPACE':

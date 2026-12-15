@@ -297,6 +297,31 @@ void main() {
       expect(state.items.where(state.beingRecorded).length, 1);
     });
 
+    test('the stop button stops a recording, or says it could not', () async {
+      late FakePocket pocket;
+      final state = app(
+        () =>
+            pocket = FakePocket(key: key)
+              ..add('2026-10-02', '20261002101010', fakeMp3(8000)),
+      )..useSessionKey(key);
+      expect(await state.connect(), isTrue);
+      pocket.say('MCU&STA&20261002111111');
+      pocket.recordingLive = true;
+      await pumpEventQueue();
+      await state.stopRecording();
+      expect(state.pocketRecording, isFalse);
+      expect(state.notices, isEmpty);
+
+      pocket.say('MCU&STA&20261002121212');
+      pocket
+        ..recordingLive = true
+        ..stopOnCommand = false;
+      await pumpEventQueue();
+      await state.stopRecording();
+      expect(state.pocketRecording, isTrue);
+      expect(state.notices.single, contains('still recording'));
+    });
+
     test('a missed stop message does not block downloads', () async {
       late FakePocket pocket;
       final state = app(

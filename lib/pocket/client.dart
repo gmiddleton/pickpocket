@@ -73,6 +73,18 @@ class PocketClient {
     onRecordingChanged?.call();
   }
 
+  /// Asks the Pocket to stop recording. The official app sends this
+  /// command, but what it does is not documented, so the answer is taken
+  /// from the audio channel: true if the Pocket is no longer recording.
+  Future<bool> stopRecording() async {
+    await _exclusive(() async {
+      final since = _messages.length;
+      await _write('STO');
+      await _waitFor('STO', since, const Duration(seconds: 3));
+    });
+    return !await checkRecording();
+  }
+
   /// Listens briefly to find out whether the Pocket is recording right now.
   Future<bool> checkRecording() => _exclusive(() async {
     var heard = 0;

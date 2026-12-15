@@ -102,6 +102,24 @@ class AppState extends ChangeNotifier {
   /// Whether the Pocket has said it is recording right now.
   bool get pocketRecording => _client?.recordingName != null;
 
+  /// Tries to stop the Pocket's recording from here.
+  Future<void> stopRecording() async {
+    final client = _client;
+    if (client == null) return;
+    try {
+      if (await client.stopRecording()) {
+        await refresh();
+      } else {
+        _notice(
+          'The Pocket is still recording. Stop it with its button and '
+          'watch this card change.',
+        );
+      }
+    } catch (error) {
+      _notice('$error');
+    }
+  }
+
   /// Whether [item] is the recording the Pocket is making right now. It
   /// cannot be fetched or deleted until the recording stops.
   bool beingRecorded(Item item) {

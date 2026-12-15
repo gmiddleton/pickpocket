@@ -133,7 +133,7 @@ class _PocketCard extends StatelessWidget {
                   ' of ${(status.totalMb! / 1024).toStringAsFixed(0)} GB used'
             : null;
         detail = state.pocketRecording
-            ? 'Recording now. Stop the recording on the Pocket to download.'
+            ? 'Recording now. Stop it to download.'
             : [
                 if (status?.battery != null) 'Battery ${status!.battery}%',
                 ?used,
@@ -141,6 +141,12 @@ class _PocketCard extends StatelessWidget {
         action = Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (state.pocketRecording)
+              IconButton(
+                tooltip: 'Stop recording',
+                icon: Icon(Icons.stop_circle_outlined, color: scheme.error),
+                onPressed: state.stopRecording,
+              ),
             IconButton(
               tooltip: 'Refresh',
               icon: const Icon(Icons.refresh),
