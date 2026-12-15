@@ -8,16 +8,19 @@ runs on your phone: no account, no cloud, no subscription.
   <img src="docs/demo.gif" width="260" alt="Tapping Transcribe, watching progress, then opening the transcript">
 </p>
 
-Transcribing a 34-second, two-person recording and opening the result, in
-real time.
+Transcribing a 43-second recording of two butchers arguing over British and
+Swedish sausages, then opening the result, in real time.
 
 | The list | A transcript | Per-recording menu | Pairing |
 |---|---|---|---|
-| <img src="docs/home.png" width="200" alt="Recording list, one being transcribed"> | <img src="docs/transcript.png" width="200" alt="Transcript with two speakers"> | <img src="docs/menu.png" width="200" alt="Menu with open, share, transcribe again and remove"> | <img src="docs/setup.png" width="200" alt="Set up your Pocket sheet"> |
+| <img src="docs/home.png" width="200" alt="Recording list, one being transcribed"> | <img src="docs/transcript.png" width="200" alt="Transcript of two butchers, Arthur and Sven, debating sausages"> | <img src="docs/menu.png" width="200" alt="Menu with open, share, transcribe again and remove"> | <img src="docs/setup.png" width="200" alt="Set up your Pocket sheet"> |
 
 The pictures were captured from the app's own code running in a phone-sized
-window on a computer, with the real speech models on sample audio. They are
-not from a phone, and no Pocket was connected.
+window on a computer, not from a phone, and no Pocket was connected. The
+butchers are two computer-generated voices reading a script; the transcript
+is what the app's speech models made of it, mistakes included ("Falakorff"
+is falukorv, "cumulant" is Cumberland). The names Arthur and Sven were typed
+in with the app's rename feature.
 
 ## What it does
 
