@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'export_html.dart';
@@ -9,7 +10,7 @@ import 'pocket/client.dart';
 import 'pocket/link.dart';
 import 'pocket/protocol.dart';
 import 'pocket/wifi_join.dart';
-import 'speech/models.dart';
+import 'speech/model_store.dart';
 import 'speech/transcriber.dart';
 import 'speech/transcript.dart';
 import 'store.dart';
@@ -39,7 +40,16 @@ class AppState extends ChangeNotifier {
     this.openLink,
     this.wifiJoiner,
     this.wifiMinSeconds = 15 * 60,
-  }) {
+    this.builtInModels,
+    ModelStore? modelStore,
+    this.modelListUrl,
+    this.unmetered,
+    this.modelsInBackground = true,
+  }) : modelStore =
+           modelStore ??
+           ModelStore(
+             Directory('${store.root.path}${Platform.pathSeparator}models'),
+           ) {
     _rebuild();
   }
 
@@ -49,6 +59,19 @@ class AppState extends ChangeNotifier {
   final Future<FoundPocket?> Function(String? preferredId)? findPocket;
   final Future<PocketLink> Function(String id)? openLink;
   final Future<WifiJoiner?> Function()? wifiJoiner;
+
+  /// The model set this build of the app was made with; used when no newer
+  /// list can be fetched. Null in tests that do not transcribe.
+  final ModelSet? builtInModels;
+  final ModelStore modelStore;
+  final Uri? modelListUrl;
+
+  /// False in tests, which download from a local server on this thread.
+  final bool modelsInBackground;
+
+  /// Whether the phone is on a connection without a data allowance (Wi-Fi,
+  /// usually). Replaceable for tests.
+  final Future<bool> Function()? unmetered;
 
   /// Recordings at least this long go over Wi-Fi. Joining the Pocket's
   /// network takes 15 to 60 seconds, so Bluetooth wins for short ones.
@@ -259,6 +282,14 @@ class AppState extends ChangeNotifier {
   /// here yet, then transcribe it. Jobs run one at a time.
   void process(Item item, {bool transcribeIt = true, int? speakers}) {
     if (item.busy) return;
+    if (transcribeIt && !hasModels) {
+      _notice(
+        modelDownloading
+            ? 'The speech model is still downloading.'
+            : 'Download the speech model first.',
+      );
+      return;
+    }
     _set(item, activity: 'Waiting');
     _work = _work.then((_) async {
       try {
@@ -347,21 +378,113 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  // ── Speech models ──────────────────────────────────────────────────────
+
   ModelPaths? _models;
+
+  /// A model set that should be downloaded: the first one, or a newer one.
+  ModelSet? modelWanted;
+  bool modelDownloading = false;
+  double modelProgress = 0;
+  String? modelError;
+
+  bool get hasModels => _models != null;
+  int? get modelVersion => _models?.version;
+
+  /// Finds the models already on this device, then looks for a newer set.
+  /// A newer set is fetched straight away on Wi-Fi; on mobile data the user
+  /// is asked. The first set is always the user's choice, since it is large.
+  Future<void> loadModels() async {
+    final override = Platform.environment['PICKPOCKET_MODELS'];
+    if (override != null && ModelPaths(override).complete) {
+      _models = ModelPaths(override);
+      notifyListeners();
+      return;
+    }
+    modelStore.tidy();
+    _models = modelStore.current();
+    final have = _models?.version ?? 0;
+    final builtIn = builtInModels;
+    if (builtIn != null && builtIn.version > have) modelWanted = builtIn;
+    notifyListeners();
+
+    final newer = await modelStore.newer(
+      modelWanted?.version ?? have,
+      listUrl: modelListUrl,
+    );
+    if (newer != null && !modelDownloading) {
+      modelWanted = newer;
+      notifyListeners();
+    }
+    if (_models != null && modelWanted != null && await _isUnmetered()) {
+      await downloadModels();
+    }
+  }
+
+  Future<bool> _isUnmetered() async {
+    final check = unmetered;
+    if (check != null) return check();
+    if (!Platform.isAndroid) return true;
+    try {
+      return await const MethodChannel('pickpocket/wifi')
+              .invokeMethod<bool>('unmetered') ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Downloads [modelWanted]. Models already here stay in use until the new
+  /// set is complete and checked.
+  Future<void> downloadModels() async {
+    final wanted = modelWanted;
+    if (wanted == null || modelDownloading) return;
+    modelDownloading = true;
+    modelError = null;
+    modelProgress = 0;
+    notifyListeners();
+    try {
+      void onProgress(double fraction) {
+        if ((fraction * 200).floor() != (modelProgress * 200).floor()) {
+          modelProgress = fraction;
+          notifyListeners();
+        }
+      }
+
+      final paths = modelsInBackground
+          ? await modelStore.downloadInBackground(
+              wanted,
+              onProgress: onProgress,
+            )
+          : await modelStore.download(wanted, onProgress: onProgress);
+      _models = paths;
+      modelWanted = null;
+    } on ModelDownloadFailed catch (error) {
+      modelError = '$error';
+    } on FileSystemException catch (error) {
+      modelError = 'Could not save the speech model (${error.message}).';
+    } finally {
+      modelDownloading = false;
+      notifyListeners();
+    }
+  }
 
   Future<void> _transcribe(Item item, int? speakers) async {
     _set(item, activity: 'Preparing', progress: null);
-    final models = _models ??= await locateModels();
+    final models = _models;
+    if (models == null) {
+      throw StateError('Download the speech model first.');
+    }
     final transcript = await transcribe(
       TranscribeJob(
         mp3Path: store.audioFile(item.recording).path,
         encoder: models.encoder,
         decoder: models.decoder,
+        joiner: models.joiner,
         tokens: models.tokens,
         segmentation: models.segmentation,
         embedding: models.embedding,
         speakers: speakers ?? settings.speakers,
-        language: settings.language,
       ),
       onProgress: (stage, fraction) =>
           _set(item, activity: stage, progress: fraction),

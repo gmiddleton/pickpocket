@@ -20,6 +20,7 @@ dependencies:
   native_toolchain_c: ^0.19.6
   code_assets: ^2.2.0
   ffi: ^2.2.0
+  crypto: ^3.0.8
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -28,6 +29,6 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
-  # Speech models, fetched by tool/fetch_models.dart.
+  # The list of speech models the app downloads on first launch.
   assets:
-    - assets/models/
+    - models.json

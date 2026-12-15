@@ -12,6 +12,22 @@ up. Read this first, then `README.md` for the user-facing description.
 > describes that first commit, not the current tree. `flutter test` still
 > runs on a Linux or macOS computer; only the app itself is Android-only.
 
+**Speech model changed, 15 December 2026.** Whisper is gone. The app now
+uses Parakeet TDT 0.6b v3 (int8, via sherpa-onnx `nemo_transducer`), which
+was clearly better than Whisper base and small on Swedish and on mixed
+Swedish and English, and several times faster. The models are no longer
+bundled: the app downloads them on first launch (about 700 MB) into
+`<app support>/models/v<version>/`, checks size and SHA-256, and looks at
+`models.json` on the `main` branch for a newer set (`lib/speech/model_store.dart`,
+tests in `test/model_store_test.dart`). A newer set downloads automatically
+on an unmetered connection and waits for a tap otherwise; the old set stays
+in use until the new one is complete, and is deleted at the next start. The
+download runs in its own isolate because on the UI isolate it was about
+eight times slower. There is no language setting any more. Sections below
+that describe Whisper, bundled assets or `tool/fetch_models.dart --whisper`
+predate this. Raw `models.json` only resolves once the repository is public;
+until then the app quietly uses its built-in copy.
+
 **First hardware run, 15 December 2026:** the owner installed the Android
 APK and reported that it works with their real Pocket. They did not say which
 steps they tried, so treat pairing as confirmed and the rest (Wi-Fi transfer,

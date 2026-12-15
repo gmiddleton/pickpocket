@@ -16,25 +16,23 @@ class TranscribeJob {
     required this.mp3Path,
     required this.encoder,
     required this.decoder,
+    required this.joiner,
     required this.tokens,
     required this.segmentation,
     required this.embedding,
     this.speakers = 0,
-    this.language = '',
   });
 
   final String mp3Path;
   final String encoder;
   final String decoder;
+  final String joiner;
   final String tokens;
   final String segmentation;
   final String embedding;
 
   /// How many people are talking, or 0 to work it out.
   final int speakers;
-
-  /// A Whisper language code such as `en`, or empty to detect it.
-  final String language;
 }
 
 typedef Progress = void Function(String stage, double fraction);
@@ -119,23 +117,18 @@ Transcript transcribeSync(TranscribeJob job, {Progress? onProgress}) {
       (span.end * kSampleRate).ceil().clamp(0, samples.length),
     );
 
-    var language = job.language;
-    if (language.isEmpty && chunks.isNotEmpty) {
-      report('Detecting language', 0.4);
-      final longest = chunks.reduce((a, b) => a.length >= b.length ? a : b);
-      language = _detectLanguage(job, slice(longest), threads);
-    }
-
+    // Parakeet works out the language as it goes, so a recording that
+    // switches between languages needs no setting.
     final recognizer = sherpa.OfflineRecognizer(
       sherpa.OfflineRecognizerConfig(
         model: sherpa.OfflineModelConfig(
-          whisper: sherpa.OfflineWhisperModelConfig(
+          transducer: sherpa.OfflineTransducerModelConfig(
             encoder: job.encoder,
             decoder: job.decoder,
-            language: language,
-            task: 'transcribe',
+            joiner: job.joiner,
           ),
           tokens: job.tokens,
+          modelType: 'nemo_transducer',
           numThreads: threads,
           debug: false,
         ),
@@ -146,7 +139,10 @@ Transcript transcribeSync(TranscribeJob job, {Progress? onProgress}) {
       final total = chunks.fold<double>(0, (sum, c) => sum + c.length);
       var finished = 0.0;
       for (final chunk in chunks) {
-        report('Transcribing', 0.42 + 0.58 * (total == 0 ? 1 : finished / total));
+        report(
+          'Transcribing',
+          0.42 + 0.58 * (total == 0 ? 1 : finished / total),
+        );
         final stream = recognizer.createStream();
         try {
           stream.acceptWaveform(samples: slice(chunk), sampleRate: kSampleRate);
@@ -171,7 +167,7 @@ Transcript transcribeSync(TranscribeJob job, {Progress? onProgress}) {
     return Transcript(
       turns: joinTurns(pieces),
       seconds: audio.seconds,
-      language: language,
+      language: '',
     );
   } finally {
     audio.dispose();
@@ -219,31 +215,5 @@ List<Span> _diarize(
     return [for (final s in segments) Span(s.start, s.end, s.speaker)];
   } finally {
     diarizer.free();
-  }
-}
-
-String _detectLanguage(TranscribeJob job, Float32List samples, int threads) {
-  final identifier = sherpa.SpokenLanguageIdentification(
-    sherpa.SpokenLanguageIdentificationConfig(
-      whisper: sherpa.SpokenLanguageIdentificationWhisperConfig(
-        encoder: job.encoder,
-        decoder: job.decoder,
-      ),
-      numThreads: threads,
-      debug: false,
-    ),
-  );
-  try {
-    final stream = identifier.createStream();
-    try {
-      stream.acceptWaveform(samples: samples, sampleRate: kSampleRate);
-      return identifier.compute(stream).lang;
-    } finally {
-      stream.free();
-    }
-  } catch (_) {
-    return '';
-  } finally {
-    identifier.free();
   }
 }

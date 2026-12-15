@@ -1,12 +1,21 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_state.dart';
+import 'speech/model_store.dart';
 import 'store.dart';
 import 'ui/home_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(PickpocketApp(state: AppState(await Store.open())));
+  final state = AppState(
+    await Store.open(),
+    builtInModels: ModelSet.parse(await rootBundle.loadString('models.json')),
+  );
+  unawaited(state.loadModels());
+  runApp(PickpocketApp(state: state));
 }
 
 class PickpocketApp extends StatelessWidget {

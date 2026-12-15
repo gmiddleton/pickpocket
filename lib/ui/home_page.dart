@@ -51,6 +51,7 @@ class HomePage extends StatelessWidget {
                 child: Column(
                   children: [
                     _PocketCard(state: state),
+                    _ModelCard(state: state),
                     if (waiting > 1)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
@@ -69,10 +70,8 @@ class HomePage extends StatelessWidget {
                           : ListView.builder(
                               padding: const EdgeInsets.only(bottom: 24),
                               itemCount: state.items.length,
-                              itemBuilder: (context, index) => _Row(
-                                state: state,
-                                item: state.items[index],
-                              ),
+                              itemBuilder: (context, index) =>
+                                  _Row(state: state, item: state.items[index]),
                             ),
                     ),
                   ],
@@ -195,6 +194,72 @@ class _PocketCard extends StatelessWidget {
   }
 }
 
+/// Shown only when there is something to say about the speech model: it is
+/// needed, on its way, failed, or a newer one is waiting for a go-ahead.
+class _ModelCard extends StatelessWidget {
+  const _ModelCard({required this.state});
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final wanted = state.modelWanted;
+    if (wanted == null) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    final megabytes = (wanted.bytes / 1e6).round();
+    final update = state.hasModels;
+
+    final String title;
+    final String detail;
+    if (state.modelDownloading) {
+      title = update
+          ? 'Updating the speech model'
+          : 'Downloading the speech model';
+      detail =
+          '${(state.modelProgress * megabytes).round()} of $megabytes MB. '
+          '${update ? 'The current one keeps working meanwhile.' : 'Keep the app open.'}';
+    } else if (update) {
+      title = 'A newer speech model is available';
+      detail = '${wanted.name}, $megabytes MB. Wi-Fi is best.';
+    } else {
+      title = 'Speech model needed';
+      detail =
+          '${wanted.name}, $megabytes MB, downloaded once. Wi-Fi is best. '
+          'After that, transcription works offline and your recordings '
+          'never leave this phone.';
+    }
+
+    return Card(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 4),
+            Text(detail),
+            if (state.modelError != null) ...[
+              const SizedBox(height: 4),
+              Text(state.modelError!, style: TextStyle(color: scheme.error)),
+            ],
+            const SizedBox(height: 12),
+            if (state.modelDownloading)
+              LinearProgressIndicator(value: state.modelProgress)
+            else
+              FilledButton.icon(
+                onPressed: state.downloadModels,
+                icon: const Icon(Icons.download),
+                label: Text(
+                  state.modelError == null ? 'Download' : 'Try again',
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _Empty extends StatelessWidget {
   const _Empty({required this.state});
   final AppState state;
@@ -226,9 +291,18 @@ String describeLength(int seconds) {
   return '${minutes ~/ 60} h ${minutes % 60} min';
 }
 
-String rowTitle(Recording r) => AppState.titleOf(r).replaceFirst('Recording ', '');
+String rowTitle(Recording r) =>
+    AppState.titleOf(r).replaceFirst('Recording ', '');
 
-enum _Action { open, transcribe, download, html, audio, deletePocket, deleteLocal }
+enum _Action {
+  open,
+  transcribe,
+  download,
+  html,
+  audio,
+  deletePocket,
+  deleteLocal,
+}
 
 class _Row extends StatelessWidget {
   const _Row({required this.state, required this.item});
@@ -405,31 +479,6 @@ Future<bool> _confirm(
     ) ??
     false;
 
-const Map<String, String> kLanguages = {
-  '': 'Detect automatically',
-  'en': 'English',
-  'es': 'Spanish',
-  'fr': 'French',
-  'de': 'German',
-  'it': 'Italian',
-  'pt': 'Portuguese',
-  'nl': 'Dutch',
-  'pl': 'Polish',
-  'sv': 'Swedish',
-  'tr': 'Turkish',
-  'uk': 'Ukrainian',
-  'ru': 'Russian',
-  'ar': 'Arabic',
-  'he': 'Hebrew',
-  'hi': 'Hindi',
-  'ur': 'Urdu',
-  'id': 'Indonesian',
-  'vi': 'Vietnamese',
-  'zh': 'Chinese',
-  'ja': 'Japanese',
-  'ko': 'Korean',
-};
-
 class _SettingsSheet extends StatelessWidget {
   const _SettingsSheet({required this.state});
   final AppState state;
@@ -472,27 +521,6 @@ class _SettingsSheet extends StatelessWidget {
                     save();
                   },
                 ),
-                const SizedBox(height: 16),
-                DropdownButtonFormField<String>(
-                  initialValue: kLanguages.containsKey(settings.language)
-                      ? settings.language
-                      : '',
-                  decoration: const InputDecoration(
-                    labelText: 'Language spoken',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: [
-                    for (final entry in kLanguages.entries)
-                      DropdownMenuItem(
-                        value: entry.key,
-                        child: Text(entry.value),
-                      ),
-                  ],
-                  onChanged: (value) {
-                    settings.language = value ?? '';
-                    save();
-                  },
-                ),
                 const SizedBox(height: 8),
                 if (AppState.wifiPossible)
                   SwitchListTile(
@@ -530,7 +558,8 @@ class _SettingsSheet extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   'Everything happens on this device. Audio and transcripts '
-                  'are never uploaded.',
+                  'are never uploaded.'
+                  '${state.modelVersion == null || state.modelVersion == 0 ? '' : '\nSpeech model version ${state.modelVersion}.'}',
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.outline,
                   ),

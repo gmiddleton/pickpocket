@@ -18,15 +18,16 @@ Swedish sausages, then opening the result, in real time.
 The pictures were captured from the app's own code running in a phone-sized
 window on a computer, not from a phone, and no Pocket was connected. The
 butchers are two computer-generated voices reading a script; the transcript
-is what the app's speech models made of it, mistakes included ("Falakorff"
-is falukorv, "cumulant" is Cumberland). The names Arthur and Sven were typed
+is what the app's speech models made of it, mistakes included ("Fallakorf"
+is falukorv, "Cumalin" is Cumberland, "banker" is banger). The names Arthur and Sven were typed
 in with the app's rename feature.
 
 ## What it does
 
 - **Download** recordings from the Pocket over Bluetooth, and long ones
   over the Pocket's much faster Wi-Fi.
-- **Transcribe** them inside the app with a bundled Whisper model, and
+- **Transcribe** them on the phone, in English, Swedish and 23 other
+  European languages, mixed freely in one recording, and
   **tell speakers apart** (Speaker 1, Speaker 2, … which you can rename).
 - **Save the audio** as MP3.
 - **Save or share the transcript** as a single self-contained HTML file.
@@ -66,13 +67,12 @@ Read this before relying on it.
 
 | Part | State |
 |---|---|
-| Transcription and speaker labels | Run end to end on real two-speaker audio on a Linux computer, not yet on a phone |
-| Android build | Builds to an APK; **not yet installed on a phone** |
-| Bluetooth link to a real Pocket | **Not yet tried on hardware.** Written from pocket-libre's protocol notes and exercised against a simulated Pocket in the tests |
-| Wi-Fi transfer | **Not yet tried on hardware.** The transfer itself runs against the simulated Pocket over a real TCP connection; joining the Pocket's network has not been run at all |
+| Pairing and Bluetooth on a real Pocket | Works on the author's Pocket and Android phone |
+| Transcription and speaker labels | Run end to end on real English, Swedish and mixed audio on a computer. The current speech model has not yet been tried on a phone |
+| Downloading and updating the speech model | Run against the real download servers on a computer, not yet on a phone |
+| Wi-Fi transfer, deleting from the Pocket | **Not yet confirmed on hardware.** They pass against a simulated Pocket in the tests |
 
-The first run against a real device is the thing most likely to need a fix.
-If it fails for you, please open an issue with what the app showed.
+If something fails for you, please open an issue with what the app showed.
 
 ## Install
 
@@ -129,13 +129,20 @@ Good to know:
   switch it off in Settings.
   On Android 10 or newer the system asks you to allow the Pocket's network;
   your normal connection is left alone.
-- **Transcription speed.** On a two-core laptop the default model handles
-  about 2.5 minutes of audio per minute. Phones vary.
+- **The speech model is downloaded once.** The first time you open the app
+  it offers to download the model (about 700 MB; use Wi-Fi). After that
+  transcription works with no connection, and recordings never leave the
+  phone. When a better model is published the app fetches it by itself on
+  Wi-Fi, or asks first on mobile data, and keeps using the old one until
+  the new one has arrived and been checked.
+- **Transcription speed.** On a four-core computer a minute of audio takes
+  about 13 seconds. Phones vary.
 - **Long recordings need memory**: about 8 MB per minute of audio while
   transcribing, so a two-hour recording wants roughly 1 GB free.
 - **Speakers.** The app works out how many people are talking. If it gets it
   wrong, use the ↻ button in a transcript and tell it the number.
-- **Language** is detected automatically; you can fix it in Settings.
+- **Language** needs no setting. The model follows the speech, including
+  conversations that switch between languages.
 - Automatic transcripts contain mistakes. Check anything that matters
   against the audio.
 
@@ -146,25 +153,22 @@ You need [Flutter](https://docs.flutter.dev/get-started/install) (stable,
 
 ```sh
 flutter pub get
-dart run tool/fetch_models.dart      # downloads the speech models once
 flutter run                          # on a connected phone
 flutter build apk --release --target-platform android-arm64
 ```
 
-### Choosing the speech model
+### The speech model
 
-The models are bundled into the app, so it is large. Pick the trade-off when
-fetching:
+The app does not contain the model. `models.json` lists the files it
+downloads, with the size and SHA-256 of each; a copy is built into the app
+and the app also checks this repository for a newer one. To publish a better
+model, add the new files' links, sizes and hashes to `models.json` and raise
+`version`. Apps pick it up the next time they start. A list that needs a
+newer app (`format` or `engine` it does not know) is ignored by older apps.
 
-| `--whisper` | App size | Speed | Accuracy |
-|---|---|---|---|
-| `tiny` | about 140 MB | fastest | rough |
-| `base` (default) | about 195 MB | fast | good for clear speech |
-| `small` | about 410 MB | 3 to 4 times slower | noticeably better |
-
-```sh
-dart run tool/fetch_models.dart --whisper small
-```
+To run on a computer without a phone, fetch the same files with
+`dart run tool/fetch_models.dart` and set `PICKPOCKET_MODELS` to the folder
+it prints.
 
 ### Tests
 
@@ -181,7 +185,7 @@ the real models on an MP3 you give it (see the top of that file).
 
 ```
 lib/pocket/      the device protocol: list, download (Bluetooth and Wi-Fi), delete, pair
-lib/speech/      MP3 decoding, speaker separation, Whisper
+lib/speech/      MP3 decoding, speaker separation, speech to text, model download
 lib/ui/          three screens' worth of interface
 lib/export_html.dart   the HTML transcript
 src/pp_mp3.c     MP3 decoder (minimp3), compiled by hook/build.dart
@@ -199,7 +203,7 @@ src/pp_mp3.c     MP3 decoder (minimp3), compiled by hook/build.dart
   of its own, which works on every firmware pocket-libre has tested.
 - **Who spoke when.** pyannote segmentation finds speech and speaker changes,
   a voice-embedding model groups the stretches by voice, and each stretch is
-  then transcribed by Whisper. All three run through
+  then transcribed by NVIDIA's Parakeet v3. All three run through
   [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
 - **Storage.** Audio and transcripts are plain files in the app's private
   folder. The session key is kept there too, unencrypted (it also travels
@@ -212,7 +216,8 @@ Not included, to keep the app simple: summaries, search, and audio playback.
 - [pocket-libre](https://github.com/shahcolate/pocket-libre) by Shah Baig
   (MIT) worked out and documented the device protocol this app implements.
 - [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0),
-  [Whisper](https://github.com/openai/whisper) (MIT),
+  [Parakeet TDT 0.6b v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)
+  by NVIDIA (CC-BY-4.0),
   [pyannote segmentation 3.0](https://huggingface.co/pyannote/segmentation-3.0) (MIT),
   [3D-Speaker ERes2Net](https://github.com/modelscope/3D-Speaker) (Apache-2.0).
 - [minimp3](https://github.com/lieff/minimp3) (CC0),

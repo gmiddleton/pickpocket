@@ -1,11 +1,11 @@
 // Runs the real models on a real recording. Skipped unless both are given:
-//   PICKPOCKET_MODELS=<dir with the fetched models>
+//   PICKPOCKET_MODELS=<the folder tool/fetch_models.dart printed>
 //   PICKPOCKET_SAMPLE=<an mp3 file>
 // On Linux, LD_LIBRARY_PATH must also point at the sherpa-onnx libraries.
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pickpocket/speech/models.dart';
+import 'package:pickpocket/speech/model_store.dart';
 import 'package:pickpocket/speech/transcriber.dart';
 import 'package:pickpocket/speech/transcript.dart';
 
@@ -27,6 +27,7 @@ void main() {
           mp3Path: sample!,
           encoder: paths.encoder,
           decoder: paths.decoder,
+          joiner: paths.joiner,
           tokens: paths.tokens,
           segmentation: paths.segmentation,
           embedding: paths.embedding,
@@ -38,7 +39,6 @@ void main() {
       print(
         '${transcript.seconds.toStringAsFixed(1)} s of audio in '
         '${(clock.elapsedMilliseconds / 1000).toStringAsFixed(1)} s, '
-        'language ${transcript.language}, '
         '${transcript.speakers.length} speakers',
       );
       for (final turn in transcript.turns) {

@@ -39,6 +39,7 @@ class MainActivity : FlutterActivity() {
                             join(ssid, password, timeoutMs, result)
                         }
                     }
+                    "unmetered" -> result.success(unmetered())
                     "leave" -> {
                         leave()
                         result.success(null)
@@ -50,6 +51,14 @@ class MainActivity : FlutterActivity() {
 
     private fun connectivity(): ConnectivityManager =
         getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+
+    /** Whether the connection in use has no data allowance (Wi-Fi, usually). */
+    private fun unmetered(): Boolean {
+        val manager = connectivity()
+        val network = manager.activeNetwork ?: return false
+        val capabilities = manager.getNetworkCapabilities(network) ?: return false
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+    }
 
     private fun join(ssid: String, password: String, timeoutMs: Int, result: MethodChannel.Result) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {

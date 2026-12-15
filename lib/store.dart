@@ -15,9 +15,6 @@ class Settings {
   /// 0 = work out the number of speakers.
   int speakers = 0;
 
-  /// Empty = detect the language.
-  String language = '';
-
   /// Fetch long recordings over the Pocket's own Wi-Fi where the platform
   /// can join it; Bluetooth is used otherwise and as the fallback.
   bool wifi = true;
@@ -27,7 +24,6 @@ class Settings {
     'deviceName': deviceName,
     'sessionKey': sessionKey,
     'speakers': speakers,
-    'language': language,
     'wifi': wifi,
   };
 
@@ -36,7 +32,6 @@ class Settings {
     ..deviceName = json['deviceName'] as String?
     ..sessionKey = json['sessionKey'] as String?
     ..speakers = (json['speakers'] as num?)?.toInt() ?? 0
-    ..language = json['language'] as String? ?? ''
     ..wifi = json['wifi'] as bool? ?? true;
 }
 
@@ -131,9 +126,7 @@ class Store {
         if (!fileName.endsWith('.mp3')) continue;
         final name = fileName.substring(0, fileName.length - 4);
         if (!isSafeId(date) || !isSafeId(name)) continue;
-        found.add(
-          Recording(date, name, file.lengthSync() ~/ kBytesPerSecond),
-        );
+        found.add(Recording(date, name, file.lengthSync() ~/ kBytesPerSecond));
       }
     }
     return found;
