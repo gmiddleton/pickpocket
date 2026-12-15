@@ -32,8 +32,9 @@ in about 30 to 60 s; an hour of Swedish in about 12 minutes (with
 (memory-mapped, the weights were held twice: 5.5 GB). Qwen3 1.7B was too
 weak and Gemma 3 4B made a factual slip and has a more restrictive licence.
 **Never run on a phone**: speed, memory and whether Android kills the app
-are unknown; so is the size llamadart adds to the APK. The Swedish it
-writes is understandable but clumsy.
+are unknown. The APK builds; `hooks.user_defines.llamadart` in
+`pubspec.yaml` keeps it to llama.cpp on the processor, which adds about
+25 MB instead of 100 MB. The Swedish it writes is understandable but clumsy.
 
 **An hour-long recording, 15 December 2026.** A 3,600 s Swedish MP3 in the
 Pocket's format (16 kHz mono, 32 kbit/s, 14.4 MB) was transcribed on a

@@ -37,7 +37,8 @@ flutter:
     - summary_model.json
 
 # Summaries need only llama.cpp on the processor. Left to its defaults the
-# summary engine adds about 100 MB of other runtimes to the APK.
+# summary engine adds about 100 MB of other runtimes to the APK. The
+# processor-specific variants (about 10 MB) are kept: they are the fast ones.
 hooks:
   user_defines:
     llamadart:
@@ -46,4 +47,3 @@ hooks:
         platforms:
           android-arm64:
             backends: [cpu]
-            cpu_profile: compact
