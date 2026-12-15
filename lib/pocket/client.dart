@@ -59,6 +59,39 @@ class PocketClient {
   /// Called when a recording starts or stops.
   void Function()? onRecordingChanged;
 
+  /// How long to listen for live audio. A recording sends a piece about
+  /// every 36 ms, so silence this long means the Pocket is not recording.
+  static const _liveListen = 500;
+
+  /// The Pocket's start and stop messages can be missed (a recording that
+  /// began before the app connected, a stop that never arrived), so what is
+  /// heard on the audio channel with no download running has the last word.
+  void _heardLive(bool live) {
+    if (live == (recordingName != null)) return;
+    Trace.note(live ? 'live audio heard: recording' : 'no live audio: idle');
+    recordingName = live ? '' : null;
+    onRecordingChanged?.call();
+  }
+
+  /// Listens briefly to find out whether the Pocket is recording right now.
+  Future<bool> checkRecording() => _exclusive(() async {
+    var heard = 0;
+    final sink = link.audio.listen((_) => heard++);
+    try {
+      await link.setAudioSubscribed(true);
+      await _pause(_liveListen);
+      _heardLive(heard > 0);
+    } finally {
+      await sink.cancel();
+      if (link.isOpen) {
+        try {
+          await link.setAudioSubscribed(false);
+        } catch (_) {}
+      }
+    }
+    return recordingName != null;
+  });
+
   Future<void> close() async {
     await _subscription.cancel();
     await link.close();
@@ -268,7 +301,6 @@ class PocketClient {
     Duration stallTimeout = const Duration(seconds: 15),
   }) => _exclusive(() async {
     Trace.note('download ${recording.date}/${recording.name}');
-    if (recordingName != null) throw const PocketBusy(_recordingNow);
     final assembler = AudioAssembler();
     var total = 0;
     final audio = link.audio.listen((packet) {
@@ -281,6 +313,9 @@ class PocketClient {
     });
     try {
       await link.setAudioSubscribed(true);
+      await _pause(_liveListen);
+      _heardLive(assembler.received > 0);
+      if (recordingName != null) throw const PocketBusy(_recordingNow);
       final since = _messages.length;
       await _write('U&${recording.date}&${recording.name}');
       final size = await _waitFor(
@@ -413,7 +448,6 @@ class PocketClient {
     Duration joinTimeout = const Duration(seconds: 75),
     Duration idleTimeout = const Duration(seconds: 15),
   }) => _exclusive(() async {
-    if (recordingName != null) throw const PocketBusy(_recordingNow);
     Socket? socket;
     Timer? heartbeat;
     Timer? statusPoll;
@@ -424,9 +458,13 @@ class PocketClient {
 
     // A transfer needs a subscriber on the audio characteristic to start at
     // all; what arrives there before the switch is thrown away.
-    final sink = link.audio.listen((_) {});
+    var heard = 0;
+    final sink = link.audio.listen((_) => heard++);
     try {
       await link.setAudioSubscribed(true);
+      await _pause(_liveListen);
+      _heardLive(heard > 0);
+      if (recordingName != null) throw const PocketBusy(_recordingNow);
 
       onStage?.call('Starting the Pocket\'s Wi-Fi');
       final since = _messages.length;

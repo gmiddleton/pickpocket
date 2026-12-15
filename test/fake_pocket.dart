@@ -94,12 +94,24 @@ class FakePocket implements PocketLink {
 
   @override
   Future<void> close() async {
+    _live?.cancel();
     if (!_closed.isCompleted) _closed.complete();
   }
 
+  /// Whether the Pocket is recording: it then streams the recording live
+  /// to whoever is subscribed to the audio characteristic.
+  bool recordingLive = false;
+  Timer? _live;
+
   @override
-  Future<void> setAudioSubscribed(bool subscribed) async =>
-      _audioSubscribed = subscribed;
+  Future<void> setAudioSubscribed(bool subscribed) async {
+    _audioSubscribed = subscribed;
+    _live?.cancel();
+    if (!subscribed) return;
+    _live = Timer.periodic(const Duration(milliseconds: 36), (_) {
+      if (recordingLive && isOpen) _audio.add(Uint8List(144));
+    });
+  }
 
   /// Something the Pocket says by itself, such as a recording starting.
   void say(String message) => _say(message);

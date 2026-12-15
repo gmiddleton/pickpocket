@@ -68,14 +68,31 @@ class HomePage extends StatelessWidget {
                         ),
                       ),
                     Expanded(
-                      child: state.items.isEmpty
-                          ? _Empty(state: state)
-                          : ListView.builder(
-                              padding: const EdgeInsets.only(bottom: 24),
-                              itemCount: state.items.length,
-                              itemBuilder: (context, index) =>
-                                  _Row(state: state, item: state.items[index]),
-                            ),
+                      // Swipe down: fetch what is new on the Pocket.
+                      child: RefreshIndicator(
+                        onRefresh: state.sync,
+                        child: state.items.isEmpty
+                            ? LayoutBuilder(
+                                builder: (context, box) =>
+                                    SingleChildScrollView(
+                                      physics:
+                                          const AlwaysScrollableScrollPhysics(),
+                                      child: SizedBox(
+                                        height: box.maxHeight,
+                                        child: _Empty(state: state),
+                                      ),
+                                    ),
+                              )
+                            : ListView.builder(
+                                physics: const AlwaysScrollableScrollPhysics(),
+                                padding: const EdgeInsets.only(bottom: 24),
+                                itemCount: state.items.length,
+                                itemBuilder: (context, index) => _Row(
+                                  state: state,
+                                  item: state.items[index],
+                                ),
+                              ),
+                      ),
                     ),
                   ],
                 ),

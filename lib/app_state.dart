@@ -289,6 +289,8 @@ class AppState extends ChangeNotifier {
     if (client == null) return;
     try {
       status = await client.status();
+      // The Pocket's own stop message can go missing: ask the audio channel.
+      if (client.recordingName != null) await client.checkRecording();
       _onPocket = await client.listAll();
       _rebuild();
     } catch (error) {
@@ -329,6 +331,27 @@ class AppState extends ChangeNotifier {
       }
       _rebuild();
     });
+  }
+
+  /// What a swipe down does: connects if need be, reads the Pocket's list
+  /// again and downloads every recording not saved here yet. Returns once
+  /// the list is up to date; the downloads carry on in the queue.
+  Future<void> sync() async {
+    if (!isSetUp) return;
+    if (isConnected) {
+      await refresh();
+    } else if (!await connect()) {
+      return;
+    }
+    final recording = _client?.recordingName;
+    for (final item in items.reversed) {
+      if (item.onPocket &&
+          !item.saved &&
+          !item.busy &&
+          (recording == null || item.recording.name != recording)) {
+        process(item, transcribeIt: false);
+      }
+    }
   }
 
   void processAllNew() {

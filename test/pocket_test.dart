@@ -218,6 +218,37 @@ void main() {
       },
     );
 
+    test('a swipe down connects and downloads what is new', () async {
+      late FakePocket pocket;
+      final state = app(
+        () =>
+            pocket = FakePocket(key: key)
+              ..add('2026-10-02', '20261002101010', fakeMp3(8000)),
+      )..useSessionKey(key);
+      await state.sync();
+      expect(state.isConnected, isTrue);
+      await Future<void>.delayed(const Duration(seconds: 2));
+      expect(state.items.single.saved, isTrue);
+      expect(state.items.single.transcript, isNull);
+
+      pocket.add('2026-10-02', '20261002121212', fakeMp3(6000));
+      await state.sync();
+      await Future<void>.delayed(const Duration(seconds: 2));
+      expect(state.items.every((i) => i.saved), isTrue);
+
+      // A recording in progress is listed but left alone.
+      pocket.say('MCU&STA&20261002131313');
+      pocket.recordingLive = true;
+      pocket.add('2026-10-02', '20261002131313', fakeMp3(100));
+      await pumpEventQueue();
+      await state.sync();
+      expect(state.items.length, 3);
+      await Future<void>.delayed(const Duration(seconds: 1));
+      final unsaved = state.items.where((i) => !i.saved).toList();
+      expect(unsaved.single.recording.name, '20261002131313');
+      expect(unsaved.single.error, isNull, reason: 'left alone, not failed');
+    });
+
     test('will not download while the Pocket is recording', () async {
       late FakePocket pocket;
       final state = app(
@@ -229,20 +260,59 @@ void main() {
       final item = state.items.single;
 
       pocket.say('MCU&STA&20261002111111');
+      pocket.recordingLive = true;
       await pumpEventQueue();
       expect(state.pocketRecording, isTrue);
       state.process(item, transcribeIt: false);
-      await pumpEventQueue();
+      await Future<void>.delayed(const Duration(seconds: 1));
       expect(item.error, contains('The Pocket is recording'));
       expect(item.saved, isFalse);
 
       pocket.say('MCU&STO');
+      pocket.recordingLive = false;
       await pumpEventQueue();
       expect(state.pocketRecording, isFalse);
       state.process(item, transcribeIt: false);
       await Future<void>.delayed(const Duration(seconds: 2));
       expect(item.error, isNull);
       expect(item.saved, isTrue);
+    });
+
+    test('a missed stop message does not block downloads', () async {
+      late FakePocket pocket;
+      final state = app(
+        () =>
+            pocket = FakePocket(key: key)
+              ..add('2026-10-02', '20261002101010', fakeMp3(8000)),
+      )..useSessionKey(key);
+      expect(await state.connect(), isTrue);
+      pocket.say('MCU&STA&20261002111111');
+      await pumpEventQueue();
+      expect(state.pocketRecording, isTrue);
+      // The recording stops, but the Pocket never says so.
+      state.process(state.items.single, transcribeIt: false);
+      await Future<void>.delayed(const Duration(seconds: 2));
+      expect(state.items.single.saved, isTrue);
+      expect(state.pocketRecording, isFalse);
+    });
+
+    test('a recording already running at connect is noticed', () async {
+      late FakePocket pocket;
+      final state = app(
+        () => pocket = FakePocket(key: key)
+          ..recordingLive = true
+          ..add('2026-10-02', '20261002101010', fakeMp3(8000)),
+      )..useSessionKey(key);
+      expect(await state.connect(), isTrue);
+      expect(state.pocketRecording, isFalse, reason: 'nothing said so yet');
+      state.process(state.items.single, transcribeIt: false);
+      await Future<void>.delayed(const Duration(seconds: 1));
+      expect(state.items.single.error, contains('The Pocket is recording'));
+      expect(state.pocketRecording, isTrue);
+
+      pocket.recordingLive = false;
+      await state.refresh();
+      expect(state.pocketRecording, isFalse);
     });
 
     test('pairs a reset Pocket, reconnects, and remembers the key', () async {
