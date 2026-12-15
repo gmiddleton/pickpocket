@@ -51,16 +51,13 @@ class _SetupState extends State<_Setup> {
               'Reset the Pocket, then pair it here. Recordings stay on it, '
               'but the official app will stop connecting until you reset the '
               'Pocket again and pair it there.\n\n'
-              '1. Triple-click the side button: the light blinks red.\n'
-              '2. Press and hold until the blinking stops: the light '
+              '1. Check the light is blue: the Pocket is on and not '
+              'recording.\n'
+              '2. Press the side button three times quickly: the light '
+              'blinks red.\n'
+              '3. Press and hold until the blinking stops: the light '
               'pulses blue.\n'
-              '3. Tap Pair.',
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'If the triple-click does nothing, start a recording first so '
-              'the light is blue, then triple-click.',
-              style: text.bodySmall,
+              '4. Tap Pair.',
             ),
             ListenableBuilder(
               listenable: widget.state,

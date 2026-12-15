@@ -94,12 +94,10 @@ A Pocket only talks to an app that knows its *session key*. Tap **Set up**,
 reset the Pocket, and pickpocket gives it a new key. Recordings stay on the
 device.
 
-1. Triple-click the side button: the light blinks red.
-2. Press and hold until the blinking stops: the light pulses blue.
-3. Tap **Pair**.
-
-If the triple-click does nothing, start a recording first so the light is
-blue, then triple-click.
+1. Check the light is blue: the Pocket is on and not recording.
+2. Press the side button three times quickly: the light blinks red.
+3. Press and hold until the blinking stops: the light pulses blue.
+4. Tap **Pair**.
 
 After this the official app can no longer connect until you reset the Pocket
 again and pair it there (which in turn locks pickpocket out).

@@ -5,6 +5,7 @@ import '../export_html.dart';
 import '../speech/transcript.dart';
 import 'deliver.dart';
 import 'home_page.dart';
+import 'playback.dart';
 
 Color _color(int speaker) =>
     Color(int.parse('ff${speakerColor(speaker).substring(1)}', radix: 16));
@@ -25,6 +26,8 @@ class TranscriptPage extends StatelessWidget {
           appBar: AppBar(
             title: Text(rowTitle(item.recording)),
             actions: [
+              if (item.saved)
+                PlayButton(file: state.store.audioFile(item.recording).path),
               Builder(
                 builder: (context) => IconButton(
                   tooltip: 'Share audio',
@@ -94,7 +97,9 @@ class TranscriptPage extends StatelessWidget {
                         ),
                       ),
                     if (transcript != null)
-                      Expanded(child: _Body(state: state, item: item)),
+                      Expanded(
+                        child: _Body(state: state, item: item),
+                      ),
                   ],
                 ),
               ),
@@ -158,9 +163,8 @@ class _Body extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   turn.text,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodyLarge?.copyWith(height: 1.45),
+                  style: Theme.of(context).textTheme.bodyLarge
+                      ?.copyWith(height: 1.45),
                 ),
               ],
             ),

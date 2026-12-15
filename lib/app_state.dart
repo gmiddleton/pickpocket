@@ -248,10 +248,10 @@ class AppState extends ChangeNotifier {
         _notice(
           auth == AuthResult.refused
               ? (pairNew
-                    ? 'This Pocket already has a key. Reset it first: '
-                          'triple-click the side button, then hold it until '
-                          'the red blinking stops. If the triple-click does '
-                          'nothing, start a recording first.'
+                    ? 'This Pocket already has a key. Reset it first: with '
+                          'the light blue, press the side button three times '
+                          'quickly, then hold it until the red blinking '
+                          'stops.'
                     : 'The Pocket refused the session key.')
               : 'The Pocket did not answer. Try again.',
         );

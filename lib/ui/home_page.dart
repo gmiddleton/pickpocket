@@ -6,6 +6,7 @@ import '../app_state.dart';
 import '../pocket/protocol.dart';
 import '../pocket/trace.dart';
 import 'deliver.dart';
+import 'playback.dart';
 import 'setup_sheet.dart';
 import 'transcript_page.dart';
 
@@ -358,6 +359,7 @@ class _Row extends StatelessWidget {
     final recordingNow = state.beingRecorded(item);
     final where = [
       describeLength(item.recording.seconds),
+      if (done) 'Transcribed',
       if (item.onPocket) 'On Pocket',
       if (item.saved) 'Saved here',
     ].join(' · ');
@@ -391,10 +393,10 @@ class _Row extends StatelessWidget {
         !recordingNow && (item.saved || (item.onPocket && state.isConnected));
     return ListTile(
       contentPadding: const EdgeInsets.fromLTRB(20, 4, 4, 4),
-      leading: Icon(
-        done ? Icons.article_outlined : Icons.graphic_eq,
-        color: done ? scheme.primary : scheme.outline,
-      ),
+      leading: item.saved
+          ? PlayButton(file: state.store.audioFile(item.recording).path)
+          : Icon(Icons.graphic_eq, color: scheme.outline),
+      horizontalTitleGap: 8,
       title: Text(rowTitle(item.recording)),
       subtitle: subtitle,
       onTap: done ? () => _open(context) : null,
@@ -487,6 +489,9 @@ class _Row extends StatelessWidget {
               '${item.onPocket ? ' The recording stays on the Pocket.' : ' The Pocket no longer has this recording, so it will be gone for good.'}',
           'Remove',
         )) {
+          await Playback.instance.stop(
+            state.store.audioFile(item.recording).path,
+          );
           state.deleteLocal(item);
         }
       case _Action.deletePocket:

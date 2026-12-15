@@ -21,6 +21,7 @@ dependencies:
   code_assets: ^2.2.0
   ffi: ^2.2.0
   crypto: ^3.0.8
+  audioplayers: ^6.8.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
