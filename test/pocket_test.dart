@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -184,6 +185,34 @@ void main() {
       findPocket: (_) async => const FoundPocket('aa:bb', 'PKT01_GREY_TEST'),
       openLink: (_) async => pocket(),
     );
+
+    test('says so when Bluetooth is off, and connects once it is on', () async {
+      final state = app(
+        () => FakePocket()..add('2026-10-02', '20261002101010', fakeMp3(8000)),
+      );
+      final bluetooth = StreamController<bool>();
+      state.watchBluetooth(bluetooth.stream);
+      bluetooth.add(true);
+      await pumpEventQueue();
+      expect(state.bluetoothOff, isTrue);
+      expect(await state.connect(pairNew: true), isFalse);
+      expect(state.notices.single, contains('Bluetooth is off'));
+
+      state.notices.clear();
+      bluetooth.add(false);
+      await pumpEventQueue();
+      expect(state.bluetoothOff, isFalse);
+      expect(await state.connect(pairNew: true), isTrue);
+    });
+
+    test('a Bluetooth problem found while searching is shown plainly', () async {
+      final state = AppState(
+        Store(temp),
+        findPocket: (_) async => throw const BluetoothUnavailable(kBluetoothOff),
+      );
+      expect(await state.connect(pairNew: true), isFalse);
+      expect(state.notices.single, kBluetoothOff);
+    });
 
     test('pairs a reset Pocket, reconnects, and remembers the key', () async {
       String? adopted;

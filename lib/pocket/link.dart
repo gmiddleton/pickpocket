@@ -34,6 +34,16 @@ class FoundPocket {
   final String name;
 }
 
+const kBluetoothOff = 'Bluetooth is off. Turn it on and try again.';
+
+/// Bluetooth cannot be used at all right now; the message says why.
+class BluetoothUnavailable implements Exception {
+  const BluetoothUnavailable(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
 /// Bluetooth LE, through universal_ble.
 class BleLink implements PocketLink {
   BleLink._(this.deviceId);
@@ -51,14 +61,21 @@ class BleLink implements PocketLink {
     String? preferredId,
     Duration timeout = const Duration(seconds: 15),
   }) async {
+    try {
+      await UniversalBle.requestPermissions();
+    } catch (_) {
+      throw const BluetoothUnavailable(
+        'pickpocket needs the Nearby devices permission to reach the '
+        'Pocket. Allow it in the phone\'s app settings.',
+      );
+    }
     final state = await UniversalBle.getBluetoothAvailabilityState();
     if (state == AvailabilityState.poweredOff) {
-      throw StateError('Bluetooth is switched off.');
+      throw const BluetoothUnavailable(kBluetoothOff);
     }
     if (state == AvailabilityState.unsupported) {
-      throw StateError('This device has no Bluetooth LE.');
+      throw const BluetoothUnavailable('This device has no Bluetooth LE.');
     }
-    await UniversalBle.requestPermissions();
 
     FoundPocket? first;
     final done = Completer<FoundPocket?>();
@@ -89,6 +106,15 @@ class BleLink implements PocketLink {
         await UniversalBle.stopScan();
       } catch (_) {}
     }
+  }
+
+  /// Whether Bluetooth is switched off: the value now, then every change.
+  static Stream<bool> get switchedOff async* {
+    bool off(AvailabilityState state) => state == AvailabilityState.poweredOff;
+    try {
+      yield off(await UniversalBle.getBluetoothAvailabilityState());
+    } catch (_) {}
+    yield* UniversalBle.availabilityStream.map(off);
   }
 
   static Future<BleLink> connect(String deviceId) async {

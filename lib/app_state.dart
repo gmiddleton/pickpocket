@@ -99,6 +99,18 @@ class AppState extends ChangeNotifier {
   bool get isSetUp => settings.sessionKey != null;
   bool get isConnected => connection == Connection.on;
 
+  /// Whether the phone's Bluetooth is switched off, as far as is known.
+  bool bluetoothOff = false;
+
+  /// Follows the phone's Bluetooth switch, so the app can say when it is off.
+  void watchBluetooth(Stream<bool> switchedOff) {
+    switchedOff.listen((off) {
+      if (off == bluetoothOff) return;
+      bluetoothOff = off;
+      notifyListeners();
+    }, onError: (_) {});
+  }
+
   void _notice(String message) {
     notices.add(message);
     notifyListeners();
@@ -159,6 +171,10 @@ class AppState extends ChangeNotifier {
     if (connection != Connection.off) return false;
     final key = pairNew ? generateSessionKey() : settings.sessionKey;
     if (key == null) return false;
+    if (bluetoothOff) {
+      _notice(kBluetoothOff);
+      return false;
+    }
     try {
       connection = Connection.searching;
       notifyListeners();
@@ -230,7 +246,9 @@ class AppState extends ChangeNotifier {
       await refresh();
       return true;
     } catch (error) {
-      _notice('Could not connect: $error');
+      _notice(
+        error is BluetoothUnavailable ? '$error' : 'Could not connect: $error',
+      );
       return false;
     } finally {
       if (_client == null) {

@@ -62,6 +62,20 @@ class _SetupState extends State<_Setup> {
               'the light is blue, then triple-click.',
               style: text.bodySmall,
             ),
+            ListenableBuilder(
+              listenable: widget.state,
+              builder: (context, _) => widget.state.bluetoothOff
+                  ? Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Text(
+                        'Bluetooth is off. Turn it on, then tap Pair.',
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
             const SizedBox(height: 12),
             FilledButton.icon(
               onPressed: _pairing ? null : _pair,

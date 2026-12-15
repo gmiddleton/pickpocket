@@ -149,14 +149,18 @@ class _PocketCard extends StatelessWidget {
       case Connection.off:
         if (state.isSetUp) {
           title = state.settings.deviceName ?? 'Pocket';
-          detail = 'Not connected';
+          detail = state.bluetoothOff
+              ? 'Bluetooth is off. Turn it on to connect.'
+              : 'Not connected';
           action = FilledButton(
             onPressed: state.connect,
             child: const Text('Connect'),
           );
         } else {
           title = 'No Pocket yet';
-          detail = 'Pair your recorder to get started.';
+          detail = state.bluetoothOff
+              ? 'Bluetooth is off. Turn it on to pair your recorder.'
+              : 'Pair your recorder to get started.';
           action = FilledButton(
             onPressed: () => showSetup(context, state),
             child: const Text('Set up'),
@@ -184,7 +188,11 @@ class _PocketCard extends StatelessWidget {
                   if (detail.isNotEmpty)
                     Text(
                       detail,
-                      style: TextStyle(color: scheme.onSurfaceVariant),
+                      style: TextStyle(
+                        color: state.bluetoothOff && !state.isConnected
+                            ? scheme.error
+                            : scheme.onSurfaceVariant,
+                      ),
                     ),
                 ],
               ),

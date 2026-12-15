@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_state.dart';
+import 'pocket/link.dart';
 import 'speech/model_store.dart';
 import 'store.dart';
 import 'ui/home_page.dart';
@@ -15,6 +16,7 @@ Future<void> main() async {
     builtInModels: ModelSet.parse(await rootBundle.loadString('models.json')),
   );
   unawaited(state.loadModels());
+  state.watchBluetooth(BleLink.switchedOff);
   runApp(PickpocketApp(state: state));
 }
 
