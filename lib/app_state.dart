@@ -50,6 +50,7 @@ class AppState extends ChangeNotifier {
     ModelStore? summaryStore,
     this.summaryListUrl,
     this.summariser,
+    this.keepAwake,
   }) : summaryStore =
            summaryStore ??
            ModelStore.summary(
@@ -90,6 +91,10 @@ class AppState extends ChangeNotifier {
     void Function(double fraction)? onProgress,
   })?
   summariser;
+
+  /// Tells the phone whether there is work it must not suspend, and what
+  /// to call it. Replaceable for tests; defaults to the Android service.
+  final void Function(bool on, String? what)? keepAwake;
 
   /// False in tests, which download from a local server on this thread.
   final bool modelsInBackground;
@@ -361,6 +366,46 @@ class AppState extends ChangeNotifier {
       _rebuild();
     } catch (error) {
       _notice('$error');
+    }
+  }
+
+  // ── Staying awake ──────────────────────────────────────────────────────
+
+  String? _awakeFor;
+
+  /// What the app is busy with, in the words of the notification, or null.
+  String? get working {
+    final busy = items.where((item) => item.busy).toList();
+    if (busy.isNotEmpty) {
+      final now = busy.firstWhere(
+        (item) => item.activity != 'Waiting',
+        orElse: () => busy.first,
+      );
+      final more = busy.length - 1;
+      return '${now.activity}'
+          '${more > 0 ? ', and $more more waiting' : ''}';
+    }
+    if (modelDownloading) return 'Downloading the speech model';
+    if (summaryDownloading) return 'Downloading the summary model';
+    return null;
+  }
+
+  /// Android suspends an app that is off screen. While there is work, a
+  /// foreground service (`WorkService.kt`) and its notification stop that,
+  /// so a long transcription finishes with the screen off.
+  @override
+  void notifyListeners() {
+    super.notifyListeners();
+    final now = working;
+    if (now == _awakeFor) return;
+    _awakeFor = now;
+    final tell = keepAwake;
+    if (tell != null) {
+      tell(now != null, now);
+    } else if (Platform.isAndroid) {
+      const MethodChannel('pickpocket/work')
+          .invokeMethod<void>('set', {'on': now != null, 'text': now})
+          .ignore();
     }
   }
 

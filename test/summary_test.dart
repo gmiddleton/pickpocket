@@ -141,6 +141,9 @@ void main() {
       File('${dir.path}/ready.json').writeAsStringSync('{}');
     }
 
+    final awake = <(bool, String?)>[];
+    setUp(awake.clear);
+
     AppState app({String? answer}) {
       final store = Store(temp)
         ..saveAudio(recording, Uint8List(10))
@@ -151,6 +154,7 @@ void main() {
         summaryListUrl: Uri.parse('http://127.0.0.1:1/none'),
         unmetered: () async => true,
         modelsInBackground: false,
+        keepAwake: (on, what) => awake.add((on, what)),
         summariser: (path, text, {onProgress}) async {
           expect(path, endsWith('summary.gguf'));
           expect(text, contains('Sven: Falukorv'));
@@ -198,6 +202,11 @@ void main() {
       await idle(state);
       expect(item.error, isNull);
       expect(item.transcript!.summary, 'Two butchers disagree.');
+      // The phone was kept awake for the work and released after it.
+      expect(awake.first, (true, 'Waiting'));
+      expect(awake, contains((true, 'Summarising')));
+      expect(awake.last, (false, null));
+      expect(awake.where((call) => !call.$1).length, 1);
       expect(
         Store(temp).loadTranscript(recording)!.summary,
         'Two butchers disagree.',

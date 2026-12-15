@@ -12,6 +12,16 @@ up. Read this first, then `README.md` for the user-facing description.
 > describes that first commit, not the current tree. `flutter test` still
 > runs on a Linux or macOS computer; only the app itself is Android-only.
 
+**Staying awake, 15 December 2026.** While any item is busy or a model is
+downloading (`AppState.working`), the app runs an Android foreground service
+(`WorkService.kt`, type `dataSync`, with a partial wake lock and a
+notification) so that a long transcription is not suspended with the screen
+off. `AppState.notifyListeners` switches it on and off over the
+`pickpocket/work` channel. Android 13+ asks for notification permission the
+first time; the service runs either way. Android 15 allows `dataSync` six
+hours a day. It compiles and the Dart side is tested; **whether it actually
+keeps a long transcription going on a phone has not been checked.**
+
 **Summaries, 15 December 2026.** The owner asked for summaries, written on
 the phone, with a warning that a local model may not be great. A transcript
 page has a Summarise button; the summary is saved in the transcript's JSON
@@ -288,8 +298,8 @@ Keep these unless there is a reason not to; each was a deliberate choice.
   in the release build type was tried and had no effect; reverted.
 - **Release APK is signed with the debug key** (Flutter template default).
 - **App icon is the default Flutter icon**; the `.deb` uses a theme icon.
-- **Long transcriptions on phones** are not protected from the OS
-  suspending the app (no wakelock, no foreground service).
+- **Long transcriptions on phones**: now protected by a foreground service;
+  see "Staying awake" at the top.
 - **"Transcribe all N" bar** disappears once jobs start, shifting the list.
 - `NetshJoiner` decodes `netsh` output as UTF-8; non-ASCII profile names may
   not round-trip, which only affects rejoining the original network.

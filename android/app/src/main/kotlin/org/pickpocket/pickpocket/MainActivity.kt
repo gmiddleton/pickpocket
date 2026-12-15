@@ -20,9 +20,22 @@ import io.flutter.plugin.common.MethodChannel
  */
 class MainActivity : FlutterActivity() {
     private var callback: ConnectivityManager.NetworkCallback? = null
+    private var askedForNotifications = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "pickpocket/work")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "set" -> {
+                        val on = call.argument<Boolean>("on") ?: false
+                        if (on) askForNotifications()
+                        WorkService.set(applicationContext, on, call.argument<String>("text"))
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "pickpocket/wifi")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -47,6 +60,20 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    /**
+     * Android 13 and newer show the "working" notification only if the user
+     * allows notifications. Asked once, the first time there is work; the
+     * work is protected either way.
+     */
+    private fun askForNotifications() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || askedForNotifications) return
+        askedForNotifications = true
+        val permission = android.Manifest.permission.POST_NOTIFICATIONS
+        if (checkSelfPermission(permission) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(permission), 7)
+        }
     }
 
     private fun connectivity(): ConnectivityManager =
@@ -127,6 +154,8 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         leave()
+        // If the app is closed for good, nothing is left to protect.
+        if (isFinishing) WorkService.set(applicationContext, false, null)
         super.onDestroy()
     }
 }
