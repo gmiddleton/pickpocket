@@ -385,6 +385,15 @@ class _Row extends StatelessWidget {
       );
     } else if (item.error != null) {
       subtitle = Text(item.error!, style: TextStyle(color: scheme.error));
+    } else if (item.saved) {
+      // The recording being played gets a slider to move through it.
+      final file = state.store.audioFile(item.recording).path;
+      subtitle = ListenableBuilder(
+        listenable: Playback.instance,
+        builder: (context, _) => Playback.instance.path != file
+            ? Text(where)
+            : SeekBar(file: file, seconds: item.recording.seconds),
+      );
     } else {
       subtitle = Text(where);
     }

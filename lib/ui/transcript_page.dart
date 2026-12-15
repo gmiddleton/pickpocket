@@ -15,6 +15,8 @@ class TranscriptPage extends StatelessWidget {
   final AppState state;
   final Item item;
 
+  String get _file => state.store.audioFile(item.recording).path;
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -26,8 +28,6 @@ class TranscriptPage extends StatelessWidget {
           appBar: AppBar(
             title: Text(rowTitle(item.recording)),
             actions: [
-              if (item.saved)
-                PlayButton(file: state.store.audioFile(item.recording).path),
               Builder(
                 builder: (context) => IconButton(
                   tooltip: 'Share audio',
@@ -75,6 +75,33 @@ class TranscriptPage extends StatelessWidget {
               ),
             ],
           ),
+          // The player: play or pause, and a slider to move through it.
+          bottomNavigationBar: item.saved
+              ? Material(
+                  elevation: 3,
+                  color: scheme.surfaceContainer,
+                  child: SafeArea(
+                    top: false,
+                    child: SizedBox(
+                      height: 56,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(4, 0, 16, 0),
+                        child: Row(
+                          children: [
+                            PlayButton(file: _file),
+                            Expanded(
+                              child: SeekBar(
+                                file: _file,
+                                seconds: item.recording.seconds,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+              : null,
           body: SafeArea(
             child: Center(
               child: ConstrainedBox(
@@ -135,42 +162,99 @@ class _Body extends StatelessWidget {
         itemBuilder: (context, index) {
           if (index == 0) return _Speakers(state: state, item: item);
           final turn = transcript.turns[index - 1];
-          final color = _color(turn.speaker);
-          return Container(
-            margin: const EdgeInsets.only(bottom: 16),
-            padding: const EdgeInsets.only(left: 12),
-            decoration: BoxDecoration(
-              border: Border(left: BorderSide(color: color, width: 3)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: transcript.nameOf(turn.speaker),
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      TextSpan(
-                        text: '   ${formatClock(turn.start)}',
-                        style: TextStyle(color: scheme.outline),
-                      ),
-                    ],
-                  ),
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  turn.text,
-                  style: Theme.of(context).textTheme.bodyLarge
-                      ?.copyWith(height: 1.45),
-                ),
-              ],
-            ),
+          return _TurnView(
+            turn: turn,
+            name: transcript.nameOf(turn.speaker),
+            file: item.saved
+                ? state.store.audioFile(item.recording).path
+                : null,
           );
         },
       ),
+    );
+  }
+}
+
+/// One thing one person said. Tapping its heading plays the recording from
+/// there; while that part is playing it is tinted.
+class _TurnView extends StatelessWidget {
+  const _TurnView({required this.turn, required this.name, this.file});
+  final Turn turn;
+  final String name;
+  final String? file;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final color = _color(turn.speaker);
+    final playback = Playback.instance;
+    final file = this.file;
+    return ListenableBuilder(
+      listenable: playback,
+      builder: (context, _) {
+        final at = playback.position.inMilliseconds / 1000;
+        final current =
+            file != null &&
+            playback.path == file &&
+            at >= turn.start &&
+            at < turn.end;
+        return Container(
+          margin: const EdgeInsets.only(bottom: 16),
+          padding: const EdgeInsets.fromLTRB(12, 2, 4, 2),
+          decoration: BoxDecoration(
+            color: current ? color.withValues(alpha: 0.10) : null,
+            border: Border(left: BorderSide(color: color, width: 3)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              InkWell(
+                onTap: file == null
+                    ? null
+                    : () => playback.playFrom(
+                        file,
+                        Duration(milliseconds: (turn.start * 1000).round()),
+                      ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: name,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        TextSpan(
+                          text: '   ${formatClock(turn.start)}',
+                          style: TextStyle(color: scheme.outline),
+                        ),
+                        if (file != null)
+                          WidgetSpan(
+                            alignment: PlaceholderAlignment.middle,
+                            child: Padding(
+                              padding: const EdgeInsets.only(left: 6),
+                              child: Icon(
+                                Icons.play_arrow,
+                                size: 14,
+                                color: scheme.outline,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              ),
+              Text(
+                turn.text,
+                style: Theme.of(context).textTheme.bodyLarge
+                    ?.copyWith(height: 1.45),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
