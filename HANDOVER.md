@@ -110,9 +110,15 @@ Keep these unless there is a reason not to; each was a deliberate choice.
 - `PocketLink` is an interface so tests can substitute `FakePocket`.
 - `PocketClient` keeps an append-only message log; waiters scan from a mark.
   Commands are serialised with a future chain (`_exclusive`).
-- **A download is saved only if the byte count equals the size the device
-  announced.** Firmware 1.8.9 duplicates the short packet that closes each
-  4096-byte block; `AudioAssembler` drops exactly those.
+- **A Bluetooth download is judged by the audio itself.** Firmware 1.8.9
+  duplicates the short packet that closes each 4096-byte block and counts
+  both copies in the announced size; the owner's Pocket (15 December 2026)
+  sent 9 x 192 bytes more than even that. `AudioAssembler.build` tries
+  dropping block closers, then any repeated packet, then nothing, and takes
+  the first result that is an unbroken run of MP3 frames (`isUnbrokenMp3`).
+  The announced size decides only when none is. Not yet confirmed on the
+  owner's device; the same session also showed "The Pocket did not start
+  the transfer" for a second recording, cause unknown.
 - **Listings must be complete** (count line matches entries) or they throw;
   an incomplete list is never treated as "no recordings".
 - **Delete is confirmed by re-listing** the date, since `MCU&D` carries no

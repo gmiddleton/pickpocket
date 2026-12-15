@@ -141,45 +141,148 @@ String generateSessionKey([Random? random]) {
   ).join();
 }
 
-bool isValidSessionKey(String key) => RegExp(r'^[A-Za-z0-9]{16}$').hasMatch(key);
+bool isValidSessionKey(String key) =>
+    RegExp(r'^[A-Za-z0-9]{16}$').hasMatch(key);
+
+/// Whether [data] is one unbroken run of MP3 frames from start to end: every
+/// frame begins where the one before it stopped and has the same format. A
+/// stray or missing piece anywhere shifts all later frames and fails this.
+/// The last frame may be cut short. An ID3v2 tag at the start is skipped.
+bool isUnbrokenMp3(List<int> data) {
+  var at = 0;
+  if (data.length > 10 &&
+      data[0] == 0x49 &&
+      data[1] == 0x44 &&
+      data[2] == 0x33) {
+    at =
+        10 +
+        ((data[6] & 0x7f) << 21 |
+            (data[7] & 0x7f) << 14 |
+            (data[8] & 0x7f) << 7 |
+            (data[9] & 0x7f));
+  }
+  var frames = 0;
+  int? format;
+  while (at + 4 <= data.length) {
+    final length = _mp3FrameLength(data, at);
+    if (length == null) return false;
+    // Version, layer and sample rate must not change inside a recording.
+    final same = (data[at + 1] & 0x1e) << 8 | (data[at + 2] & 0x0c);
+    if ((format ??= same) != same) return false;
+    at += length;
+    frames++;
+  }
+  return frames >= 2;
+}
+
+/// Length in bytes of the Layer III frame whose header is at [at], or null
+/// if there is no valid header there.
+int? _mp3FrameLength(List<int> d, int at) {
+  if (d[at] != 0xff || (d[at + 1] & 0xe0) != 0xe0) return null;
+  final version = (d[at + 1] >> 3) & 3; // 3 = MPEG-1, 2 = MPEG-2, 0 = 2.5
+  final layer = (d[at + 1] >> 1) & 3; // 1 = Layer III
+  final bitrateIndex = d[at + 2] >> 4;
+  final rateIndex = (d[at + 2] >> 2) & 3;
+  if (version == 1 || layer != 1) return null;
+  if (bitrateIndex == 0 || bitrateIndex == 15 || rateIndex == 3) return null;
+  const v1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+  const v2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+  const rates = [44100, 48000, 32000];
+  final bitrate = (version == 3 ? v1 : v2)[bitrateIndex] * 1000;
+  final rate = rates[rateIndex] ~/ (version == 3 ? 1 : (version == 2 ? 2 : 4));
+  final padding = (d[at + 2] >> 1) & 1;
+  return (version == 3 ? 144 : 72) * bitrate ~/ rate + padding;
+}
 
 /// Reassembles the MP3 from transfer notifications.
 ///
 /// Firmware 1.8.9 sends the short notification that closes each 4096-byte
-/// block twice, and the size it announces counts both copies. A notification
-/// is dropped only when it directly follows a short one that closed a block
-/// exactly and is identical to it, so repeated packets inside quiet passages
-/// are never touched.
+/// block twice, and the size it announces counts both copies. Other devices
+/// have been seen to repeat more notifications than that, so the result is
+/// judged by the audio itself: [build] tries the known ways of dropping
+/// repeats and takes the first that leaves an unbroken run of MP3 frames.
 class AudioAssembler {
-  final BytesBuilder _data = BytesBuilder(copy: false);
+  final List<List<int>> _packets = [];
 
-  /// Every byte that arrived, duplicates included. This is what the size
-  /// announced by the device is checked against.
+  /// Every byte that arrived, duplicates included.
   int received = 0;
+
+  /// Bytes left out of the last [build] as repeats.
   int duplicateBytes = 0;
 
-  int _blockFill = 0;
-  int _maxPacket = 0;
-  List<int>? _blockTail;
+  /// Whether the last [build] was an unbroken run of MP3 frames.
+  bool verified = false;
 
   void add(List<int> packet) {
     received += packet.length;
-    final tail = _blockTail;
-    _blockTail = null;
-    if (tail != null && _same(tail, packet)) {
-      duplicateBytes += packet.length;
-      return;
-    }
-    _data.add(packet);
-    if (packet.length > _maxPacket) _maxPacket = packet.length;
-    _blockFill += packet.length;
-    if (_blockFill == kBleBlockSize && packet.length < _maxPacket) {
-      _blockTail = List<int>.of(packet);
-    }
-    _blockFill %= kBleBlockSize;
+    _packets.add(List<int>.of(packet));
   }
 
-  List<int> takeBytes() => _data.takeBytes();
+  /// The recording. [verified] says whether the audio checked out; if no
+  /// way of dropping repeats did, this is the firmware 1.8.9 reading.
+  Uint8List build() {
+    final byBlock = _join(_dropBlockClosers());
+    for (final candidate in [byBlock, _join(_dropRepeats()), _join(_packets)]) {
+      if (isUnbrokenMp3(candidate)) {
+        verified = true;
+        duplicateBytes = received - candidate.length;
+        return candidate;
+      }
+    }
+    verified = false;
+    duplicateBytes = received - byBlock.length;
+    return byBlock;
+  }
+
+  /// What arrived, for an error message: how many notifications of each
+  /// size, largest first.
+  String describe() {
+    final counts = <int, int>{};
+    for (final packet in _packets) {
+      counts[packet.length] = (counts[packet.length] ?? 0) + 1;
+    }
+    final sizes = counts.keys.toList()..sort((a, b) => b.compareTo(a));
+    return sizes.take(4).map((size) => '${counts[size]}x$size').join(' ');
+  }
+
+  /// Drops a notification only when it directly follows a short one that
+  /// closed a 4096-byte block exactly and is identical to it.
+  List<List<int>> _dropBlockClosers() {
+    final kept = <List<int>>[];
+    var blockFill = 0, maxPacket = 0;
+    List<int>? blockTail;
+    for (final packet in _packets) {
+      final tail = blockTail;
+      blockTail = null;
+      if (tail != null && _same(tail, packet)) continue;
+      kept.add(packet);
+      if (packet.length > maxPacket) maxPacket = packet.length;
+      blockFill += packet.length;
+      if (blockFill == kBleBlockSize && packet.length < maxPacket) {
+        blockTail = packet;
+      }
+      blockFill %= kBleBlockSize;
+    }
+    return kept;
+  }
+
+  /// Drops every notification identical to the one kept before it.
+  List<List<int>> _dropRepeats() {
+    final kept = <List<int>>[];
+    for (final packet in _packets) {
+      if (kept.isNotEmpty && _same(kept.last, packet)) continue;
+      kept.add(packet);
+    }
+    return kept;
+  }
+
+  static Uint8List _join(List<List<int>> packets) {
+    final out = BytesBuilder(copy: false);
+    for (final packet in packets) {
+      out.add(packet);
+    }
+    return out.takeBytes();
+  }
 
   static bool _same(List<int> a, List<int> b) {
     if (a.length != b.length) return false;

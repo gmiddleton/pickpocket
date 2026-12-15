@@ -175,7 +175,8 @@ class PocketClient {
     return all..sort();
   });
 
-  Future<List<Recording>> list(String date) => _exclusive(() => _listDate(date));
+  Future<List<Recording>> list(String date) =>
+      _exclusive(() => _listDate(date));
 
   Future<void> _pause([int ms = 200]) =>
       Future<void>.delayed(Duration(milliseconds: ms));
@@ -289,14 +290,35 @@ class PocketClient {
           // Loop round to check for a stall or a disconnect.
         }
       }
-      await _waitFor('OFF', since, const Duration(milliseconds: 1500));
-      if (assembler.received != total) {
+      // Take whatever the Pocket still sends: wait for its end signal, and
+      // while data keeps arriving, keep waiting.
+      quiet.reset();
+      last = assembler.received;
+      while (!ended() && quiet.elapsed < const Duration(seconds: 2)) {
+        if (!link.isOpen) break;
+        if (assembler.received != last) {
+          last = assembler.received;
+          quiet.reset();
+        }
+        try {
+          await _arrived.stream.first.timeout(
+            const Duration(milliseconds: 300),
+          );
+        } on TimeoutException {
+          // Loop round.
+        }
+      }
+      await _pause(200);
+      // The audio is judged by its own structure. The byte count only
+      // decides when that check cannot (a file that is not plain MP3).
+      final mp3 = assembler.build();
+      if (!assembler.verified && assembler.received != total) {
         throw PocketException(
           'Received ${assembler.received} bytes but the Pocket announced '
-          '$total.',
+          '$total (${assembler.describe()}).',
         );
       }
-      return Uint8List.fromList(assembler.takeBytes());
+      return mp3;
     } finally {
       await audio.cancel();
       if (link.isOpen) {
