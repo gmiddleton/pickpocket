@@ -1,10 +1,18 @@
-# Tests pickpocket and builds the Android app. Pushing a tag like v1.0.0
-# publishes a release with the APK attached; running it from the Actions tab
-# makes a test build that is kept for 14 days.
+# Tests pickpocket and builds the Android app.
+#
+# To publish a release: Actions tab, "build", Run workflow, and type a
+# version such as 1.0.1. That builds the signed APK, tags main as v1.0.1 and
+# publishes the release. Pushing a tag like v1.0.1 does the same.
+# Run it with the version left empty for a test build, kept for 14 days.
 name: build
 
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, like 1.0.1. Leave empty for a test build.
+        required: false
+        type: string
   push:
     branches: [main]
     tags: ['v*']
@@ -51,14 +59,33 @@ jobs:
           fi
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/pickpocket.jks"
           echo "PICKPOCKET_KEYSTORE=$RUNNER_TEMP/pickpocket.jks" >> "$GITHUB_ENV"
+      # The version comes from the box on the Actions tab or from a pushed
+      # tag (v1.2.0 -> 1.2.0). Empty means a test build, not a release.
+      - name: Version
+        id: version
+        env:
+          TYPED: ${{ inputs.version }}
+        run: |
+          name="${TYPED#v}"
+          case "$GITHUB_REF" in refs/tags/v*) name="${GITHUB_REF_NAME#v}" ;; esac
+          if [ -n "$name" ]; then
+            if ! printf '%s' "$name" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+              echo "::error::The version must look like 1.0.1, not '$name'."
+              exit 1
+            fi
+            if [ -n "$TYPED" ] && [ "$GITHUB_REF" != "refs/heads/main" ]; then
+              echo "::error::Releases are made from main. Run the workflow on main."
+              exit 1
+            fi
+          fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
       - name: Android APK
         env:
           PICKPOCKET_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          name: ${{ steps.version.outputs.name }}
         run: |
-          # A version tag names the release (v1.2.0 -> 1.2.0). The build
-          # number rises with every run, so each APK installs over the last.
-          name=""
-          case "$GITHUB_REF" in refs/tags/v*) name="${GITHUB_REF_NAME#v}" ;; esac
+          # The build number rises with every run, so each APK installs over
+          # the last.
           flutter build apk --release --target-platform android-arm64 \
             --build-number "$GITHUB_RUN_NUMBER" \
             ${name:+--build-name "$name"} \
@@ -70,7 +97,9 @@ jobs:
           retention-days: 14
           path: out/*
       - uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: steps.version.outputs.name != ''
         with:
+          tag_name: v${{ steps.version.outputs.name }}
+          target_commitish: ${{ github.sha }}
           files: out/*
           generate_release_notes: true
