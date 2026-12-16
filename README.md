@@ -5,11 +5,14 @@ into transcripts that say who said what. One small Android app. Everything
 runs on your phone: no account, no cloud, no subscription.
 
 <p>
-  <img src="docs/demo.gif" width="260" alt="Tapping Transcribe, watching progress, then opening the transcript">
+  <img src="docs/demo.gif" width="260" alt="Tapping Transcribe, watching progress, opening the transcript, tapping Summarise and reading the summary">
 </p>
 
 Transcribing a 43-second recording of two butchers arguing over British and
-Swedish sausages, then opening the result, in real time.
+Swedish sausages, opening the result, then asking for a summary. The two
+waits are shortened to about five seconds each; the fast-forward icon in the
+corner shows when. On the computer this was recorded on, transcribing took
+14 seconds and the summary about a minute.
 
 | The list | A transcript | A summary | Per-recording menu | Pairing |
 |---|---|---|---|---|
