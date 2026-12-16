@@ -38,6 +38,8 @@ want a command-line tool for a computer rather than a phone app, use theirs.
 - **Transcribe** them on the phone, in English, Swedish and 23 other
   European languages, mixed freely in one recording, and
   **tell speakers apart** (Speaker 1, Speaker 2, … which you can rename).
+- **Summarise** a transcript, also on the phone (optional, and only as
+  good as a small model can manage; see below).
 - **Play** a saved recording on the phone.
 - **Start and stop** a recording on the Pocket from the phone.
 - **Save the audio** as MP3.
@@ -139,6 +141,25 @@ While the Pocket is recording it cannot hand over files, so the app shows
 button in the same place. The Pocket's blue light means it is on and not
 recording.
 
+### 4. Summarise (optional)
+
+<img src="docs/summary.png" width="200" alt="A summary above the transcript, with a note that a small AI model wrote it">
+
+Open a transcript and tap **Summarise**. The summary is written on the phone
+by a small language model, so nothing is uploaded, and it is kept with the
+transcript and included when you share it.
+
+- **It may not be great.** A model small enough for a phone can miss things
+  or get them wrong. Treat the summary as a rough guide and check the
+  transcript.
+- **A large download.** The first time, the app asks before downloading the
+  model: 2.5 GB, so use Wi-Fi. You can remove it again in Settings.
+- **It needs a capable phone**: about 3 GB of free memory, so a phone with
+  8 GB or more. On a smaller phone it may fail or be closed by Android.
+- **It is slow.** A short conversation takes a minute or so. An hour-long
+  recording is read in parts and can take a quarter of an hour or more;
+  keep the app open while it works.
+
 Good to know:
 
 - **Download speed.** Bluetooth carries roughly 15 to 60 KB/s depending on
@@ -231,7 +252,11 @@ src/pp_mp3.c     MP3 decoder (minimp3), compiled by hook/build.dart
   folder. The session key is kept there too, unencrypted (it also travels
   unencrypted over Bluetooth, which is how the device works).
 
-Not included, to keep the app simple: summaries, search, and audio playback.
+- **Summaries.** Qwen3 4B, run by llama.cpp through
+  [llamadart](https://github.com/leehack/llamadart). A long transcript is
+  cut into parts, notes are made on each, and the notes become the summary.
+
+Not included, to keep the app simple: search.
 
 ## Credits
 
@@ -243,6 +268,10 @@ Not included, to keep the app simple: summaries, search, and audio playback.
   by NVIDIA (CC-BY-4.0),
   [pyannote segmentation 3.0](https://huggingface.co/pyannote/segmentation-3.0) (MIT),
   [3D-Speaker ERes2Net](https://github.com/modelscope/3D-Speaker) (Apache-2.0).
+- [llamadart](https://github.com/leehack/llamadart) (MIT),
+  [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT) and
+  [Qwen3 4B](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507) by Alibaba
+  Cloud (Apache-2.0), for summaries.
 - [minimp3](https://github.com/lieff/minimp3) (CC0),
   [universal_ble](https://github.com/Navideck/universal_ble) (BSD-3-Clause),
   [audioplayers](https://github.com/bluefireteam/audioplayers) (MIT).

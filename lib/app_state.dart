@@ -11,6 +11,7 @@ import 'pocket/link.dart';
 import 'pocket/protocol.dart';
 import 'pocket/wifi_join.dart';
 import 'speech/model_store.dart';
+import 'speech/summariser.dart';
 import 'speech/transcriber.dart';
 import 'speech/transcript.dart';
 import 'store.dart';
@@ -45,7 +46,18 @@ class AppState extends ChangeNotifier {
     this.modelListUrl,
     this.unmetered,
     this.modelsInBackground = true,
-  }) : modelStore =
+    this.builtInSummaryModel,
+    ModelStore? summaryStore,
+    this.summaryListUrl,
+    this.summariser,
+  }) : summaryStore =
+           summaryStore ??
+           ModelStore.summary(
+             Directory(
+               '${store.root.path}${Platform.pathSeparator}summary-model',
+             ),
+           ),
+       modelStore =
            modelStore ??
            ModelStore(
              Directory('${store.root.path}${Platform.pathSeparator}models'),
@@ -65,6 +77,19 @@ class AppState extends ChangeNotifier {
   final ModelSet? builtInModels;
   final ModelStore modelStore;
   final Uri? modelListUrl;
+
+  /// The same for the optional model that writes summaries.
+  final ModelSet? builtInSummaryModel;
+  final ModelStore summaryStore;
+  final Uri? summaryListUrl;
+
+  /// Replaceable for tests; defaults to the model on this device.
+  final Future<String> Function(
+    String modelPath,
+    String text, {
+    void Function(double fraction)? onProgress,
+  })?
+  summariser;
 
   /// False in tests, which download from a local server on this thread.
   final bool modelsInBackground;
@@ -583,6 +608,128 @@ class AppState extends ChangeNotifier {
     );
     store.saveTranscript(item.recording, transcript);
     item.transcript = transcript;
+  }
+
+  // ── Summaries ──────────────────────────────────────────────────────────
+
+  ModelPaths? _summaryModel;
+
+  /// The summary model that could be downloaded: the first, or a newer one.
+  ModelSet? summaryWanted;
+  bool summaryDownloading = false;
+  double summaryProgress = 0;
+  String? summaryError;
+
+  bool get hasSummaryModel => _summaryModel != null;
+
+  /// Finds the summary model if it is here and looks for a newer one. It is
+  /// optional and large, so the first download waits until the user asks
+  /// for a summary; a newer one is fetched by itself on Wi-Fi.
+  Future<void> loadSummaryModel() async {
+    summaryStore.tidy();
+    _summaryModel = summaryStore.current();
+    final have = _summaryModel?.version ?? 0;
+    final builtIn = builtInSummaryModel;
+    if (builtIn != null && builtIn.version > have) summaryWanted = builtIn;
+    notifyListeners();
+
+    final newer = await summaryStore.newer(
+      summaryWanted?.version ?? have,
+      listUrl: summaryListUrl,
+    );
+    if (newer != null && !summaryDownloading) {
+      summaryWanted = newer;
+      notifyListeners();
+    }
+    if (_summaryModel != null &&
+        summaryWanted != null &&
+        await _isUnmetered()) {
+      await downloadSummaryModel();
+    }
+  }
+
+  /// Downloads [summaryWanted], then summarises [then] if one is given.
+  Future<void> downloadSummaryModel({Item? then}) async {
+    final wanted = summaryWanted;
+    if (wanted == null || summaryDownloading) return;
+    summaryDownloading = true;
+    summaryError = null;
+    summaryProgress = 0;
+    notifyListeners();
+    try {
+      void onProgress(double fraction) {
+        if ((fraction * 200).floor() != (summaryProgress * 200).floor()) {
+          summaryProgress = fraction;
+          notifyListeners();
+        }
+      }
+
+      _summaryModel = modelsInBackground
+          ? await summaryStore.downloadInBackground(
+              wanted,
+              onProgress: onProgress,
+            )
+          : await summaryStore.download(wanted, onProgress: onProgress);
+      summaryWanted = null;
+    } on ModelDownloadFailed catch (error) {
+      summaryError = '$error';
+    } on FileSystemException catch (error) {
+      summaryError = 'Could not save the summary model (${error.message}).';
+    } finally {
+      summaryDownloading = false;
+      notifyListeners();
+    }
+    if (then != null && summaryError == null) summarise(then);
+  }
+
+  /// Frees the space the summary model takes. Summaries already written
+  /// are kept; the model can be downloaded again.
+  void removeSummaryModel() {
+    if (summaryDownloading) return;
+    try {
+      summaryStore.removeAll();
+    } on FileSystemException {
+      // Still in use; it stays for now.
+    }
+    _summaryModel = summaryStore.current();
+    if (_summaryModel == null) summaryWanted ??= builtInSummaryModel;
+    notifyListeners();
+  }
+
+  /// Queues a summary of [item]'s transcript. It waits its turn behind any
+  /// download or transcription, so the two models are never loaded at once.
+  void summarise(Item item) {
+    if (item.busy || item.transcript == null) return;
+    if (!hasSummaryModel) {
+      _notice('Download the summary model first.');
+      return;
+    }
+    _set(item, activity: 'Waiting');
+    _work = _work.then((_) async {
+      final transcript = item.transcript;
+      final model = _summaryModel;
+      try {
+        if (transcript == null || model == null) return;
+        _set(item, activity: 'Summarising', progress: null);
+        final summary = await (summariser ?? summariseWithModel)(
+          model.summary,
+          transcriptForSummary(transcript),
+          onProgress: (fraction) =>
+              _set(item, activity: 'Summarising', progress: fraction),
+        );
+        if (summary.trim().isEmpty) {
+          throw StateError('The model wrote nothing. Try again.');
+        }
+        // The transcript may have been made again in the meantime.
+        if (identical(item.transcript, transcript)) {
+          transcript.summary = summary.trim();
+          store.saveTranscript(item.recording, transcript);
+        }
+        _set(item);
+      } catch (error) {
+        _set(item, error: 'Could not summarise: $error');
+      }
+    });
   }
 
   void renameSpeaker(Item item, int speaker, String name) {

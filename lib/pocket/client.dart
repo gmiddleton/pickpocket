@@ -73,10 +73,10 @@ class PocketClient {
     onRecordingChanged?.call();
   }
 
-  /// Asks the Pocket to start recording. `APP&STA` is named in the official
-  /// app but not documented, so the answer is taken from the Pocket's own
-  /// start message or, failing that, from the audio channel: true if it is
-  /// recording afterwards.
+  /// Asks the Pocket to start recording. `APP&STA` is not documented; the
+  /// owner confirmed it works on firmware 1.8. The answer is taken from the
+  /// Pocket's own start message or, failing that, from the audio channel:
+  /// true if it is recording afterwards.
   Future<bool> startRecording() async {
     await _exclusive(() async {
       final since = _messages.length;

@@ -12,6 +12,36 @@ up. Read this first, then `README.md` for the user-facing description.
 > describes that first commit, not the current tree. `flutter test` still
 > runs on a Linux or macOS computer; only the app itself is Android-only.
 
+**Summaries, 15 December 2026.** The owner asked for summaries, written on
+the phone, with a warning that a local model may not be great. A transcript
+page has a Summarise button; the summary is saved in the transcript's JSON
+(`summary`) and included in the HTML export, always with the warning
+(`kSummaryWarning`). The model is Qwen3 4B Instruct 2507, Q4_K_M GGUF
+(2.5 GB, Apache-2.0), run by llama.cpp through the `llamadart` package. It is
+optional: described by `summary_model.json`, downloaded only when the user
+asks (same `ModelStore` code, own folder `summary-model/`, same auto-update
+rule as the speech models), removable in Settings. `lib/speech/summariser.dart`
+first asks the model which language the transcript is in and then tells it
+to answer in that language by name; without that it answered in English for
+Swedish, and in Swedish for English once the instructions mentioned Swedish.
+Long transcripts are cut into 6,000-character parts, notes are made on each,
+and the notes are summarised. Summaries run in the same queue as downloads
+and transcription. Measured on a 4-core x64 computer: a 43 s conversation
+in about 30 to 60 s; an hour of Swedish in about 12 minutes (with
+9,000-character parts); peak memory about 3 GB with `useMmap: false`
+(memory-mapped, the weights were held twice: 5.5 GB). Qwen3 1.7B was too
+weak and Gemma 3 4B made a factual slip and has a more restrictive licence.
+**Never run on a phone**: speed, memory and whether Android kills the app
+are unknown. The APK builds; `hooks.user_defines.llamadart` in
+`pubspec.yaml` keeps it to llama.cpp on the processor, which adds about
+25 MB instead of 100 MB. The Swedish it writes is understandable but clumsy.
+
+**An hour-long recording, 15 December 2026.** A 3,600 s Swedish MP3 in the
+Pocket's format (16 kHz mono, 32 kbit/s, 14.4 MB) was transcribed on a
+4-core x64 computer in 777 s with a peak of about 1.8 GB of memory, complete
+to the end. Not run on a phone, and a Wi-Fi transfer (recordings of 15
+minutes or more) has still never run against a real Pocket.
+
 **Recording blocks downloads, 15 December 2026.** A log from the owner's
 Pocket (firmware 1.8) explained the failed downloads: the Pocket was still
 recording, and while it records it streams the live audio on the same
@@ -219,7 +249,8 @@ Keep these unless there is a reason not to; each was a deliberate choice.
 - HTML export is one self-contained file: no scripts, no external
   resources, dark mode, all text escaped.
 - Mobile uses the share sheet for both exports; desktop uses a Save dialog.
-- Deliberately left out: summaries, search, audio playback.
+- Deliberately left out: search. (Summaries and playback were added later;
+  see the notes at the top.)
 
 ## 4. Current state
 
@@ -319,6 +350,7 @@ lib/
     planner.dart            pure logic: chunks, splits, turns
     transcriber.dart        isolate + sherpa-onnx pipeline
     transcript.dart         Transcript / Turn, JSON
+    summariser.dart         on-device summaries (llamadart)
   ui/
     home_page.dart          device card, list, row menu, settings sheet
     setup_sheet.dart        pairing

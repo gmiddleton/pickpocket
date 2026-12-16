@@ -22,6 +22,7 @@ dependencies:
   ffi: ^2.2.0
   crypto: ^3.0.8
   audioplayers: ^6.8.1
+  llamadart: ^0.30.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -33,3 +34,16 @@ flutter:
   # The list of speech models the app downloads on first launch.
   assets:
     - models.json
+    - summary_model.json
+
+# Summaries need only llama.cpp on the processor. Left to its defaults the
+# summary engine adds about 100 MB of other runtimes to the APK. The
+# processor-specific variants (about 10 MB) are kept: they are the fast ones.
+hooks:
+  user_defines:
+    llamadart:
+      llamadart_native_runtimes: [llama_cpp]
+      llamadart_native_backends:
+        platforms:
+          android-arm64:
+            backends: [cpu]

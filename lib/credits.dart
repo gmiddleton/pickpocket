@@ -11,6 +11,12 @@ void registerCredits() {
       'International (CC-BY-4.0).\n'
       'https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3',
     );
+    yield const LicenseEntryWithLineBreaks(
+      ['Qwen3 4B (summary model)'],
+      'Copyright Alibaba Cloud. Licensed under the Apache License, '
+      'Version 2.0.\n'
+      'https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507',
+    );
   });
 }
 

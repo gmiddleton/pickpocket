@@ -639,6 +639,22 @@ class _SettingsSheet extends StatelessWidget {
                   icon: const Icon(Icons.bug_report_outlined),
                   label: const Text('Share a log of the Pocket connection'),
                 ),
+                if (state.hasSummaryModel)
+                  TextButton.icon(
+                    onPressed: () async {
+                      if (await _confirm(
+                        context,
+                        'Remove the summary model?',
+                        'This frees about 2.5 GB. Summaries already written '
+                            'are kept, and the model can be downloaded again.',
+                        'Remove',
+                      )) {
+                        state.removeSummaryModel();
+                      }
+                    },
+                    icon: const Icon(Icons.delete_outline),
+                    label: const Text('Remove the summary model'),
+                  ),
                 TextButton.icon(
                   onPressed: () => showAboutDialog(
                     context: context,
@@ -660,7 +676,8 @@ class _SettingsSheet extends StatelessWidget {
                         'Speech recognition: NVIDIA Parakeet TDT 0.6b v3 '
                         '(CC-BY-4.0), run by sherpa-onnx. Telling speakers '
                         'apart: pyannote segmentation 3.0 and 3D-Speaker '
-                        'ERes2Net.',
+                        'ERes2Net. Summaries: Qwen3 4B (Apache-2.0), run by '
+                        'llamadart and llama.cpp.',
                       ),
                     ],
                   ),
