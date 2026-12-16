@@ -27,14 +27,15 @@ connection" (`lib/pocket/trace.dart`) for the next mystery.
 **Public repository and releases, 15 December 2026.** The repository is
 public. `main` is protected by a ruleset: changes arrive by pull request,
 need the owner's review (CODEOWNERS) and a passing `test` check; the owner,
-as admin, can bypass. Pushing a tag `vX.Y.Z` on `main` builds a signed APK
-and publishes it as a release; the newest is always at
+as admin, can bypass. Running the build workflow on `main` with a version
+typed in (or pushing a tag `vX.Y.Z`) builds a signed APK and publishes it as
+a release; the newest is always at
 `releases/latest/download/pickpocket-android-arm64.apk`. The Android build
 number is the workflow run number, so every build installs over the last.
 
-**Stopping a recording from the app, 15 December 2026.** `APP&STO` stops a
-running recording (confirmed by the owner on firmware 1.8; pocket-libre lists
-its purpose as unknown). The Pocket card shows a stop button while the Pocket
+**Starting and stopping a recording from the app, 15 December 2026.**
+`APP&STA` starts a recording and `APP&STO` stops one (both confirmed by the
+owner on firmware 1.8; pocket-libre lists them as unknown or untried). The Pocket card shows a stop button while the Pocket
 records. On connecting, `MCU&RT&<name>&<seconds>` names a recording already
 running; that item is shown as "Being recorded now". The Pocket starts a
 recording by itself when powered on, and its blue light means switched on,
