@@ -157,8 +157,7 @@ transcript and included when you share it.
 - **It needs a capable phone**: about 3 GB of free memory, so a phone with
   8 GB or more. On a smaller phone it may fail or be closed by Android.
 - **It is slow.** A short conversation takes a minute or so. An hour-long
-  recording is read in parts and can take a quarter of an hour or more;
-  keep the app open while it works.
+  recording is read in parts and can take a quarter of an hour or more.
 
 Good to know:
 
@@ -178,6 +177,10 @@ Good to know:
   phone. When a better model is published the app fetches it by itself on
   Wi-Fi, or asks first on mobile data, and keeps using the old one until
   the new one has arrived and been checked.
+- **Long jobs carry on in the background.** While the app downloads,
+  transcribes or summarises, Android shows a "pickpocket is working"
+  notification and lets it continue with the screen off or another app
+  open. Swiping the app away from the recent apps list still stops it.
 - **Transcription speed.** On a four-core computer a minute of audio takes
   about 13 seconds. Phones vary.
 - **Long recordings need memory**: about 8 MB per minute of audio while
