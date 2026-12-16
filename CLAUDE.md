@@ -19,3 +19,14 @@
 
 Read `HANDOVER.md` first: it has the goals, decisions, current state and
 next steps. The app is Android only for now.
+
+## The demo in the README
+
+`docs/demo.gif` shows the app being used: tap Transcribe, open the
+transcript, tap Summarise, see the summary. When it is recorded again:
+
+- Speed up every stretch where the screen only shows a progress bar
+  (transcribing, summarising, downloading a model) so that each lasts about
+  5 seconds. Leave the taps and the results at normal speed.
+- Say in the README caption that those waits are shortened.
+- Show the owner the new demo and wait for a yes before pushing it.
