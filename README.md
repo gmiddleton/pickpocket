@@ -11,9 +11,9 @@ runs on your phone: no account, no cloud, no subscription.
 Transcribing a 43-second recording of two butchers arguing over British and
 Swedish sausages, then opening the result, in real time.
 
-| The list | A transcript | Per-recording menu | Pairing |
-|---|---|---|---|
-| <img src="docs/home.png" width="200" alt="Recording list, one being transcribed"> | <img src="docs/transcript.png" width="200" alt="Transcript of two butchers, Arthur and Sven, debating sausages"> | <img src="docs/menu.png" width="200" alt="Menu with open, share, transcribe again and remove"> | <img src="docs/setup.png" width="200" alt="Set up your Pocket sheet"> |
+| The list | A transcript | A summary | Per-recording menu | Pairing |
+|---|---|---|---|---|
+| <img src="docs/home.png" width="160" alt="Recording list, one being transcribed"> | <img src="docs/transcript.png" width="160" alt="Transcript of two butchers, Arthur and Sven, debating sausages, with a player at the bottom"> | <img src="docs/summary.png" width="160" alt="A summary above the transcript, with a note that a small AI model wrote it"> | <img src="docs/menu.png" width="160" alt="Menu with open, share, transcribe again and remove"> | <img src="docs/setup.png" width="160" alt="Set up your Pocket sheet"> |
 
 The pictures were captured from the app's own code running in a phone-sized
 window on a computer, not from a phone, and no Pocket was connected. The
@@ -89,7 +89,10 @@ If something fails for you, please open an issue with what the app showed.
 
 ## Install
 
-Download the latest APK on your Android phone:
+[![Latest release](https://img.shields.io/github/v/release/gmiddleton/pickpocket?label=latest%20release)](https://github.com/gmiddleton/pickpocket/releases/latest)
+
+Download the latest APK on your Android phone. This link always fetches the
+newest release:
 
 **<https://github.com/gmiddleton/pickpocket/releases/latest/download/pickpocket-android-arm64.apk>**
 
@@ -142,8 +145,6 @@ button in the same place. The Pocket's blue light means it is on and not
 recording.
 
 ### 4. Summarise (optional)
-
-<img src="docs/summary.png" width="200" alt="A summary above the transcript, with a note that a small AI model wrote it">
 
 Open a transcript and tap **Summarise**. The summary is written on the phone
 by a small language model, so nothing is uploaded, and it is kept with the
