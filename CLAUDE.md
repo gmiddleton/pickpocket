@@ -30,5 +30,6 @@ transcript, tap Summarise, see the summary. When it is recorded again:
   5 seconds. Leave the taps and the results at normal speed.
 - While a stretch is sped up, show a fast-forward icon (two triangles on a
   dark rounded badge) in the top right corner of the video, and only then.
+- No idle time: the first tap comes about a second after the video starts.
 - Say in the README caption that those waits are shortened.
 - Show the owner the new demo and wait for a yes before pushing it.
