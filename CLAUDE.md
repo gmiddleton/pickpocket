@@ -28,5 +28,7 @@ transcript, tap Summarise, see the summary. When it is recorded again:
 - Speed up every stretch where the screen only shows a progress bar
   (transcribing, summarising, downloading a model) so that each lasts about
   5 seconds. Leave the taps and the results at normal speed.
+- While a stretch is sped up, show a fast-forward icon (two triangles on a
+  dark rounded badge) in the top right corner of the video, and only then.
 - Say in the README caption that those waits are shortened.
 - Show the owner the new demo and wait for a yes before pushing it.
