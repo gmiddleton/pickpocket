@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app_state.dart';
 import '../export_html.dart';
 import '../speech/transcript.dart';
+import 'chat_page.dart';
 import 'deliver.dart';
 import 'home_page.dart';
 import 'playback.dart';
@@ -166,6 +167,7 @@ class _Body extends StatelessWidget {
               children: [
                 _Speakers(state: state, item: item),
                 _Summary(state: state, item: item),
+                _Ask(state: state, item: item),
               ],
             );
           }
@@ -421,35 +423,109 @@ class _Summary extends StatelessWidget {
       state.summarise(item);
       return;
     }
-    final wanted = state.summaryWanted;
-    if (wanted == null) return;
-    final gigabytes = (wanted.bytes / 1e9).toStringAsFixed(1);
-    final go = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Download the summary model?'),
-        content: Text(
-          'Summaries are written on this phone by a small AI model '
-          '(${wanted.name}), so nothing leaves the phone. Because the model '
-          'is small, a summary may not be great: it can miss things or get '
-          'them wrong.\n\n'
-          'The model is a one-time download of $gigabytes GB; use Wi-Fi. It '
-          'needs a phone with 8 GB of memory or more. A short conversation '
-          'takes a minute or so; an hour-long recording can take a quarter '
-          'of an hour or more.',
+    if (await confirmModelDownload(context, state)) {
+      state.downloadSummaryModel(then: item);
+    }
+  }
+}
+
+/// Asks before the large download of the model that writes summaries and
+/// answers. False if the user says no or there is nothing to download.
+Future<bool> confirmModelDownload(BuildContext context, AppState state) async {
+  final wanted = state.summaryWanted;
+  if (wanted == null) return false;
+  final gigabytes = (wanted.bytes / 1e9).toStringAsFixed(1);
+  final go = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Download the summary model?'),
+      content: Text(
+        'Summaries and answers to your questions are written on this phone '
+        'by a small AI model (${wanted.name}), so nothing leaves the phone. '
+        'Because the model is small, what it writes may not be great: it '
+        'can miss things or get them wrong.\n\n'
+        'The model is a one-time download of $gigabytes GB; use Wi-Fi. It '
+        'needs a phone with 8 GB of memory or more. A short conversation '
+        'takes a minute or so; an hour-long recording can take a quarter '
+        'of an hour or more.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Not now'),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Not now'),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Download'),
+        ),
+      ],
+    ),
+  );
+  return go == true;
+}
+
+/// The way into questions about the recording, answered by the same model
+/// that writes summaries. Chats are saved, so the button counts them.
+class _Ask extends StatelessWidget {
+  const _Ask({required this.state, required this.item});
+  final AppState state;
+  final Item item;
+
+  @override
+  Widget build(BuildContext context) {
+    final chats = state.chatsOf(item).length;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 20),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: OutlinedButton.icon(
+          icon: const Icon(Icons.forum_outlined),
+          label: Text(
+            chats == 0
+                ? 'Ask a question'
+                : 'Ask a question · $chats ${chats == 1 ? 'chat' : 'chats'}',
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Download'),
-          ),
-        ],
+          onPressed: item.busy || state.summaryDownloading
+              ? null
+              : () => _open(context),
+        ),
       ),
     );
-    if (go == true) state.downloadSummaryModel(then: item);
+  }
+
+  Future<void> _open(BuildContext context) async {
+    final saved = state.chatsOf(item).isNotEmpty;
+    final why = state.cannotAsk(item);
+    if (why != null && !saved) {
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          content: Text(why),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+    if (!state.hasSummaryModel) {
+      if (await confirmModelDownload(context, state)) {
+        // Its progress shows where the summary would be.
+        state.downloadSummaryModel();
+        return;
+      }
+      // Saved chats can still be read without the model.
+      if (!saved) return;
+    }
+    if (!context.mounted) return;
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AskPage(state: state, item: item),
+      ),
+    );
   }
 }
