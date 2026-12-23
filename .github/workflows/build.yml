@@ -1,7 +1,7 @@
-# Tests pickpocket and builds the Android app.
+# Tests pickpocket and builds the Android and Mac apps.
 #
 # To publish a release: Actions tab, "build", Run workflow, and type a
-# version such as 1.0.1. That builds the signed APK, tags main as v1.0.1 and
+# version such as 1.0.1. That builds the signed APK and the Mac app, tags main as v1.0.1 and
 # publishes the release. Pushing a tag like v1.0.1 does the same.
 # Run it with the version left empty for a test build, kept for 14 days.
 name: build
@@ -39,6 +39,8 @@ jobs:
     # Attaching the APK to a release needs write access; nothing else does.
     permissions:
       contents: write
+    outputs:
+      name: ${{ steps.version.outputs.name }}
     steps:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
@@ -103,3 +105,37 @@ jobs:
           target_commitish: ${{ github.sha }}
           files: out/*
           generate_release_notes: true
+
+  # The Mac app, after the APK so that a release always has the APK. It is
+  # not signed with an Apple developer identity, so macOS asks before
+  # opening it the first time (see the README).
+  macos:
+    needs: android
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: flutter pub get
+      - name: Mac app
+        env:
+          name: ${{ needs.android.outputs.name }}
+        run: |
+          flutter build macos --release \
+            --build-number "$GITHUB_RUN_NUMBER" \
+            ${name:+--build-name "$name"} \
+            --dart-define "APP_VERSION=${name:-test build $GITHUB_RUN_NUMBER}"
+          mkdir out
+          ditto -c -k --keepParent build/macos/Build/Products/Release/pickpocket.app out/pickpocket-macos.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pickpocket-macos
+          retention-days: 14
+          path: out/*
+      - uses: softprops/action-gh-release@v2
+        if: needs.android.outputs.name != ''
+        with:
+          tag_name: v${{ needs.android.outputs.name }}
+          files: out/*

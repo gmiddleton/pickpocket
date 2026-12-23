@@ -212,7 +212,7 @@ class _AskPageState extends State<AskPage> {
           padding: const EdgeInsets.fromLTRB(16, 4, 8, 8),
           child: !_state.hasSummaryModel
               ? Text(
-                  'The AI model is not on this phone, so nothing more can '
+                  'The AI model is not on this device, so nothing more can '
                   'be asked here. Tap Ask on the transcript to download it.',
                   style: note,
                 )

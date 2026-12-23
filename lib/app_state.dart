@@ -222,7 +222,8 @@ class AppState extends ChangeNotifier {
 
   // ── Connecting ─────────────────────────────────────────────────────────
 
-  /// Saves a known session key. The app has no screen for this; tests use it.
+  /// Saves a session key that another device paired the Pocket with, so
+  /// that both can use it (one at a time).
   void useSessionKey(String key) {
     settings.sessionKey = key;
     store.saveSettings();
@@ -290,7 +291,9 @@ class AppState extends ChangeNotifier {
                           'the light blue, press the side button three times '
                           'quickly, then hold it until the red blinking '
                           'stops.'
-                    : 'The Pocket refused the session key.')
+                    : 'The Pocket refused the session key. If the key came '
+                          'from another device, check it: forget this '
+                          'Pocket in Settings and set it up again.')
               : 'The Pocket did not answer. Try again.',
         );
         return false;

@@ -13,7 +13,7 @@ import 'package:llamadart/llamadart.dart';
 
 /// Shown wherever an answer is shown.
 const String kChatWarning =
-    'Answers are written by a small AI model on the phone. It can miss '
+    'Answers are written by a small AI model on this device. It can miss '
     'things or get them wrong; check the transcript.';
 
 /// How much the model can hold at once, in tokens: the transcript, the chat
