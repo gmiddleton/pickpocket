@@ -69,6 +69,9 @@ class BleLink implements PocketLink {
         Platform.isMacOS
             ? 'pickpocket needs Bluetooth to reach the Pocket. Allow it in '
                   'System Settings, Privacy & Security, Bluetooth.'
+            : Platform.isWindows
+            ? 'pickpocket needs Bluetooth to reach the Pocket. Check that '
+                  'this computer has Bluetooth and that it is on.'
             : 'pickpocket needs the Nearby devices permission to reach the '
                   'Pocket. Allow it in the phone\'s app settings.',
       );

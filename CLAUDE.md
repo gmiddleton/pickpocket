@@ -18,7 +18,9 @@
 ## Project
 
 Read `HANDOVER.md` first: it has the goals, decisions, current state and
-next steps. The app is Android only for now.
+next steps. The app is for Android, plus Mac and Windows versions (`macos/`,
+`windows/`) that build in the workflow but had never been run on a Mac or
+on Windows when they were added.
 
 ## The demo in the README
 

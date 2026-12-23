@@ -5,7 +5,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 /// Hands a finished file to the user: through the share sheet on a phone,
-/// which includes saving it there, and into the Downloads folder on a Mac.
+/// which includes saving it there, and into the Downloads folder on a
+/// computer.
 Future<void> deliver(
   BuildContext context,
   Future<File> Function() makeFile, {
@@ -15,7 +16,7 @@ Future<void> deliver(
   final box = context.findRenderObject() as RenderBox?;
   final file = await makeFile();
   final name = file.uri.pathSegments.last;
-  if (Platform.isMacOS) {
+  if (Platform.isMacOS || Platform.isWindows) {
     try {
       final downloads = await getDownloadsDirectory();
       if (downloads == null) throw const FileSystemException('no folder');

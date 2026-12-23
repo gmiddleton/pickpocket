@@ -1,8 +1,8 @@
 # pickpocket
 
 Get recordings off a [Pocket](https://heypocket.com) recorder and turn them
-into transcripts that say who said what. One small Android app. Everything
-runs on your phone: no account, no cloud, no subscription.
+into transcripts that say who said what. One small app for Android, with untested Mac and Windows versions. Everything
+runs on your own device: no account, no cloud, no subscription.
 
 <p>
   <img src="docs/demo.gif" width="260" alt="Tapping Transcribe, watching progress, opening the transcript, tapping Summarise and reading the summary">
@@ -90,6 +90,7 @@ Read this before relying on it.
 | Transcription and speaker labels | Run end to end on real English, Swedish and mixed audio on a computer. The current speech model has not yet been tried on a phone |
 | Downloading and updating the speech model | Run against the real download servers on a computer, not yet on a phone |
 | Summaries and asking questions | Run with the real model on a computer, in English and Swedish. **Not yet tried on a phone**: speed and memory there are unknown |
+| The Mac and Windows apps | **Never run.** They build on GitHub's machines, and nobody has yet opened them or connected a Pocket to them |
 | Wi-Fi transfer, deleting from the Pocket | **Not yet confirmed on hardware.** They pass against a simulated Pocket in the tests |
 
 If something fails for you, please open an issue with what the app showed.
@@ -110,9 +111,55 @@ recordings, the speech model and the pairing. All versions are on the
 
 It needs a 64-bit Android phone; Wi-Fi transfer needs Android 10 or newer.
 
-The app was first written for iOS, Windows, macOS and Linux as well. Those
-were set aside to get Android right first; their code is in this
-repository's first commit.
+### On a Mac (untested)
+
+There is a Mac build of the same app. **It has never been run on a Mac**,
+so expect rough edges and please report what happens.
+
+1. Download
+   <https://github.com/gmiddleton/pickpocket/releases/latest/download/pickpocket-macos.zip>
+   and open it; move `pickpocket` to Applications.
+2. The app is not signed with an Apple developer identity, so macOS refuses
+   it the first time. Try to open it, then go to System Settings, Privacy &
+   Security, and choose **Open Anyway** next to the message about
+   pickpocket.
+3. Allow Bluetooth when macOS asks.
+
+It needs macOS 12 or newer. Differences from the phone: recordings come
+over Bluetooth only (no Wi-Fi transfer), and shared files are saved in your
+Downloads folder.
+
+### On Windows (untested)
+
+There is a Windows build too, and **it has never been run** either.
+
+1. Download
+   <https://github.com/gmiddleton/pickpocket/releases/latest/download/pickpocket-windows-x64.zip>
+   and unzip it to a folder of its own.
+2. Run `pickpocket.exe` in that folder. The app is not signed, so Windows
+   warns the first time: choose **More info**, then **Run anyway**.
+
+It needs 64-bit Windows 10 or 11 and a computer with Bluetooth. As on the
+Mac, recordings come over Bluetooth only and shared files are saved in your
+Downloads folder.
+
+### One Pocket, a phone and a computer
+
+A Pocket has a single session key, and pairing gives it a new one, so
+pairing on a second device locks the first one out. To use both:
+
+1. On the device that is already paired, open Settings and choose **Use
+   this Pocket on another device**. It shows the key.
+2. On the other device, tap **Set up**, then **Use a key from another
+   device**, and enter the key. Do not reset the Pocket.
+
+The Pocket talks to one device at a time: disconnect on one before
+connecting on the other. Recordings and transcripts are kept separately on
+each device.
+
+The app was first written for iOS and Linux as well. Those were
+set aside to get Android right first; their code is in this repository's
+first commit.
 
 ## Using it
 
@@ -226,12 +273,16 @@ Good to know:
 ## Build it yourself
 
 You need [Flutter](https://docs.flutter.dev/get-started/install) (stable,
-3.38 or newer) and Android Studio or the Android SDK.
+3.38 or newer) and Android Studio or the Android SDK; for the Mac app, a
+Mac with Xcode; for the Windows app, Windows with Visual Studio's C++
+tools.
 
 ```sh
 flutter pub get
 flutter run                          # on a connected phone
 flutter build apk --release --target-platform android-arm64
+flutter build macos --release        # on a Mac
+flutter build windows --release      # on Windows
 ```
 
 ### The speech model
