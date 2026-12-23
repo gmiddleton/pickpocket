@@ -1,11 +1,13 @@
 package org.pickpocket.pickpocket
 
+import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.wifi.WifiNetworkSpecifier
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import io.flutter.embedding.android.FlutterActivity
@@ -22,8 +24,46 @@ class MainActivity : FlutterActivity() {
     private var callback: ConnectivityManager.NetworkCallback? = null
     private var askedForNotifications = false
 
+    /** What a tap on the home-screen widget asked for, until Flutter takes it. */
+    private var widgetAction: String? = null
+    private var widgetChannel: MethodChannel? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // Not when Android rebuilds the app from the recent apps list: that
+        // delivers the old tap again.
+        val replayed = savedInstanceState != null ||
+            (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (!replayed) widgetAction = widgetActionOf(intent)
+        super.onCreate(savedInstanceState)
+    }
+
+    /** A widget tap while the app is already open. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val action = widgetActionOf(intent) ?: return
+        widgetChannel?.invokeMethod("action", action)
+    }
+
+    private fun widgetActionOf(intent: Intent?): String? = when (intent?.action) {
+        RecordWidget.ACTION_RECORD -> "record"
+        RecordWidget.ACTION_STOP -> "stop"
+        else -> null
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        widgetChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "pickpocket/widget")
+            .also {
+                it.setMethodCallHandler { call, result ->
+                    when (call.method) {
+                        "take" -> {
+                            result.success(widgetAction)
+                            widgetAction = null
+                        }
+                        else -> result.notImplemented()
+                    }
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "pickpocket/work")
             .setMethodCallHandler { call, result ->
                 when (call.method) {

@@ -170,6 +170,35 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// What the home-screen widget's Record and Stop buttons do: connect to
+  /// the Pocket if that has not been done, then start or stop a recording
+  /// and say how it went.
+  Future<void> fromWidget({required bool start}) async {
+    if (!isSetUp) {
+      _notice('Set up your Pocket first.');
+      return;
+    }
+    while (connection == Connection.searching ||
+        connection == Connection.connecting) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+    if (!isConnected && !await connect()) return;
+    final before = notices.length;
+    if (start) {
+      await startRecording();
+    } else {
+      await stopRecording();
+    }
+    // Either of them has said so itself if it did not work.
+    if (notices.length == before) {
+      _notice(
+        start
+            ? 'The Pocket is recording.'
+            : 'The Pocket has stopped recording.',
+      );
+    }
+  }
+
   /// Whether [item] is the recording the Pocket is making right now. It
   /// cannot be fetched or deleted until the recording stops.
   bool beingRecorded(Item item) {

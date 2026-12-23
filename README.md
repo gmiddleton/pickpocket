@@ -47,7 +47,8 @@ want a command-line tool for a computer rather than a phone app, use theirs.
   also on the phone, in chats that are saved until you delete them
   (optional, for recordings of up to about a quarter of an hour of talk).
 - **Play** a saved recording on the phone.
-- **Start and stop** a recording on the Pocket from the phone.
+- **Start and stop** a recording on the Pocket from the phone, also from
+  a home-screen widget.
 - **Save the audio** as MP3.
 - **Save or share the transcript** as a single self-contained HTML file.
 - **Delete** recordings from the Pocket.
@@ -197,6 +198,15 @@ While the Pocket is recording it cannot hand over files, so the app shows
 **Recording now** with a stop button; when it is idle there is a record
 button in the same place. The Pocket's blue light means it is on and not
 recording.
+
+### Record from the home screen
+
+The app has a home-screen widget with **Record** and **Stop** buttons. Add
+it the usual Android way: press and hold an empty part of the home screen,
+choose Widgets and find pickpocket. A tap opens the app, which connects to
+the Pocket and then starts or stops the recording, so it takes several
+seconds and the Pocket has to be awake and in range. The widget does not
+show whether the Pocket is recording; the app does once it has connected.
 
 ### 4. Summarise (optional)
 
