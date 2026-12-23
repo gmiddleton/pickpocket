@@ -111,7 +111,9 @@ jobs:
   # opening it the first time (see the README).
   macos:
     needs: android
-    runs-on: macos-latest
+    # An Intel Mac: jobs for GitHub's Apple-silicon Macs were cancelled for
+    # lack of machines. The app is built for both kinds of Mac either way.
+    runs-on: macos-15-intel
     permissions:
       contents: write
     steps:
