@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:path_provider/path_provider.dart';
 
 import 'pocket/protocol.dart';
+import 'speech/chat.dart';
 import 'speech/transcript.dart';
 
 class Settings {
@@ -41,6 +42,7 @@ class Settings {
 ///     settings.json
 ///     recordings/<date>/<name>.mp3
 ///     recordings/<date>/<name>.json   (the transcript)
+///     recordings/<date>/<name>.chats.json   (questions and answers)
 class Store {
   Store(this.root);
 
@@ -77,6 +79,9 @@ class Store {
   File transcriptFile(Recording r) =>
       File('${_recordings.path}$_sep${r.date}$_sep${r.name}.json');
 
+  File chatsFile(Recording r) =>
+      File('${_recordings.path}$_sep${r.date}$_sep${r.name}.chats.json');
+
   bool hasAudio(Recording r) => audioFile(r).existsSync();
 
   /// Written to a temporary name first, so a half-written file is never
@@ -106,8 +111,39 @@ class Store {
     file.writeAsStringSync(jsonEncode(transcript.toJson()), flush: true);
   }
 
+  /// The saved chats about [r], newest first. They are kept apart from the
+  /// transcript so that transcribing again does not lose them.
+  List<Chat> loadChats(Recording r) {
+    try {
+      final json =
+          jsonDecode(chatsFile(r).readAsStringSync()) as Map<String, Object?>;
+      return [
+        for (final chat in json['chats'] as List<Object?>)
+          Chat.fromJson(chat as Map<String, Object?>),
+      ];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  void saveChats(Recording r, List<Chat> chats) {
+    final file = chatsFile(r);
+    if (chats.isEmpty) {
+      if (file.existsSync()) file.deleteSync();
+      return;
+    }
+    file.parent.createSync(recursive: true);
+    file.writeAsStringSync(
+      jsonEncode({
+        'version': 1,
+        'chats': [for (final chat in chats) chat.toJson()],
+      }),
+      flush: true,
+    );
+  }
+
   void deleteLocal(Recording r) {
-    for (final file in [audioFile(r), transcriptFile(r)]) {
+    for (final file in [audioFile(r), transcriptFile(r), chatsFile(r)]) {
       if (file.existsSync()) file.deleteSync();
     }
     final folder = audioFile(r).parent;

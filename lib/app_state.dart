@@ -10,6 +10,7 @@ import 'pocket/client.dart';
 import 'pocket/link.dart';
 import 'pocket/protocol.dart';
 import 'pocket/wifi_join.dart';
+import 'speech/chat.dart';
 import 'speech/model_store.dart';
 import 'speech/summariser.dart';
 import 'speech/transcriber.dart';
@@ -25,6 +26,9 @@ class Item {
   bool onPocket = false;
   bool saved = false;
   Transcript? transcript;
+
+  /// The saved chats about this recording, once they have been read.
+  List<Chat>? chats;
 
   /// Set while the recording is queued, downloading or being transcribed.
   String? activity;
@@ -50,6 +54,7 @@ class AppState extends ChangeNotifier {
     ModelStore? summaryStore,
     this.summaryListUrl,
     this.summariser,
+    this.openChatModel,
     this.keepAwake,
   }) : summaryStore =
            summaryStore ??
@@ -91,6 +96,8 @@ class AppState extends ChangeNotifier {
     void Function(double fraction)? onProgress,
   })?
   summariser;
+  final Future<ChatModel> Function(String modelPath, int context)?
+  openChatModel;
 
   /// Tells the phone whether there is work it must not suspend, and what
   /// to call it. Replaceable for tests; defaults to the Android service.
@@ -206,6 +213,7 @@ class AppState extends ChangeNotifier {
       item.transcript = item.saved
           ? item.transcript ?? store.loadTranscript(recording)
           : null;
+      if (!item.saved) item.chats = null;
     }
     items = _items.values.toList()
       ..sort((a, b) => b.recording.compareTo(a.recording));
@@ -433,6 +441,7 @@ class AppState extends ChangeNotifier {
     }
     _set(item, activity: 'Waiting');
     _work = _work.then((_) async {
+      await _closeChatModel();
       try {
         if (!item.saved) await _download(item);
         if (transcribeIt) await _transcribe(item, speakers);
@@ -753,6 +762,7 @@ class AppState extends ChangeNotifier {
     _work = _work.then((_) async {
       final transcript = item.transcript;
       final model = _summaryModel;
+      await _closeChatModel();
       try {
         if (transcript == null || model == null) return;
         _set(item, activity: 'Summarising', progress: null);
@@ -775,6 +785,122 @@ class AppState extends ChangeNotifier {
         _set(item, error: 'Could not summarise: $error');
       }
     });
+  }
+
+  // ── Asking about a recording ───────────────────────────────────────────
+
+  /// The model while a chat is open. Loading it takes a while, so it stays
+  /// between questions and is freed when the chat is left or other work
+  /// starts.
+  ChatModel? _chatModel;
+  bool _stopAnswer = false;
+
+  List<Chat> chatsOf(Item item) =>
+      item.chats ??= store.loadChats(item.recording);
+
+  /// Why [item] cannot be asked about, or null if it can.
+  String? cannotAsk(Item item) {
+    final transcript = item.transcript;
+    if (transcript == null || transcript.turns.isEmpty) {
+      return 'There is no transcript to ask about.';
+    }
+    if (transcriptForSummary(transcript).length > kChatMaxChars) {
+      return '${const ChatTooLong()} For now, asking works for recordings '
+          'of up to about a quarter of an hour of talk.';
+    }
+    return null;
+  }
+
+  /// Puts [question] to the model in [chat], which is saved from its first
+  /// question on. The answer appears in [Chat.answering] as it is written.
+  /// Completes with whether an answer came; if none did, the question is
+  /// taken out of the chat again and [Chat.error] says why.
+  Future<bool> ask(Item item, Chat chat, String question) {
+    final transcript = item.transcript;
+    question = question.trim();
+    if (item.busy || transcript == null || question.isEmpty) {
+      return Future.value(false);
+    }
+    if (!hasSummaryModel) {
+      _notice('Download the summary model first.');
+      return Future.value(false);
+    }
+    final chats = chatsOf(item);
+    if (!chats.contains(chat)) chats.insert(0, chat);
+    final asked = ChatMessage(mine: true, text: question);
+    chat.messages.add(asked);
+    chat
+      ..error = null
+      ..answering = '';
+    store.saveChats(item.recording, chats);
+    _stopAnswer = false;
+    _set(item, activity: 'Waiting');
+    final done = _work.then((_) async {
+      final written = StringBuffer();
+      try {
+        _set(item, activity: 'Answering');
+        final text = transcriptForSummary(transcript);
+        final model = _chatModel ??=
+            await (openChatModel ?? LlamaChatModel.open)(
+              _summaryModel!.summary,
+              chatContextFor(text),
+            );
+        final pieces = model.answer(text, chat.messages);
+        await for (final piece in pieces) {
+          if (_stopAnswer) break;
+          written.write(piece);
+          chat.answering = cleanSummary('$written');
+          notifyListeners();
+        }
+      } catch (error) {
+        chat.error = error is ChatTooLong
+            ? '$error'
+            : 'Could not answer: $error';
+        await _closeChatModel();
+      }
+      // An answer that was stopped or cut short is kept as far as it got.
+      final answer = cleanSummary('$written');
+      chat.answering = null;
+      if (answer.isNotEmpty) {
+        chat.messages.add(ChatMessage(mine: false, text: answer));
+      } else {
+        chat.messages.remove(asked);
+        if (chat.messages.isEmpty) chats.remove(chat);
+        if (!_stopAnswer) chat.error ??= 'The model wrote nothing. Try again.';
+      }
+      store.saveChats(item.recording, chats);
+      _set(item);
+      return answer.isNotEmpty;
+    });
+    _work = done;
+    return done;
+  }
+
+  /// Stops the answer being written; what there is of it is kept.
+  void stopAnswer() => _stopAnswer = true;
+
+  void deleteChat(Item item, Chat chat) {
+    if (item.busy) return;
+    final chats = chatsOf(item);
+    if (!chats.remove(chat)) return;
+    store.saveChats(item.recording, chats);
+    notifyListeners();
+  }
+
+  /// Called when the chat is left: frees the model's memory.
+  void closeChat() {
+    _stopAnswer = true;
+    _work = _work.then((_) => _closeChatModel());
+  }
+
+  Future<void> _closeChatModel() async {
+    final model = _chatModel;
+    _chatModel = null;
+    try {
+      await model?.close();
+    } catch (_) {
+      // Nothing more can be done with it either way.
+    }
   }
 
   void renameSpeaker(Item item, int speaker, String name) {
@@ -813,7 +939,9 @@ class AppState extends ChangeNotifier {
   void deleteLocal(Item item) {
     if (item.busy) return;
     store.deleteLocal(item.recording);
-    item.transcript = null;
+    item
+      ..transcript = null
+      ..chats = null;
     _rebuild();
   }
 

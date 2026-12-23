@@ -645,8 +645,9 @@ class _SettingsSheet extends StatelessWidget {
                       if (await _confirm(
                         context,
                         'Remove the summary model?',
-                        'This frees about 2.5 GB. Summaries already written '
-                            'are kept, and the model can be downloaded again.',
+                        'This frees about 2.5 GB. Summaries and chats already '
+                            'written are kept, and the model can be '
+                            'downloaded again.',
                         'Remove',
                       )) {
                         state.removeSummaryModel();

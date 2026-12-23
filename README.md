@@ -43,6 +43,9 @@ want a command-line tool for a computer rather than a phone app, use theirs.
   **tell speakers apart** (Speaker 1, Speaker 2, … which you can rename).
 - **Summarise** a transcript, also on the phone (optional, and only as
   good as a small model can manage; see below).
+- **Ask questions** about a recording and get answers from its transcript,
+  also on the phone, in chats that are saved until you delete them
+  (optional, for recordings of up to about a quarter of an hour of talk).
 - **Play** a saved recording on the phone.
 - **Start and stop** a recording on the Pocket from the phone.
 - **Save the audio** as MP3.
@@ -86,6 +89,7 @@ Read this before relying on it.
 | Pairing and Bluetooth on a real Pocket | Works on the author's Pocket and Android phone |
 | Transcription and speaker labels | Run end to end on real English, Swedish and mixed audio on a computer. The current speech model has not yet been tried on a phone |
 | Downloading and updating the speech model | Run against the real download servers on a computer, not yet on a phone |
+| Summaries and asking questions | Run with the real model on a computer, in English and Swedish. **Not yet tried on a phone**: speed and memory there are unknown |
 | Wi-Fi transfer, deleting from the Pocket | **Not yet confirmed on hardware.** They pass against a simulated Pocket in the tests |
 
 If something fails for you, please open an issue with what the app showed.
@@ -163,6 +167,29 @@ transcript and included when you share it.
 - **It is slow.** A short conversation takes a minute or so. An hour-long
   recording is read in parts and can take a quarter of an hour or more.
 
+### 5. Ask (optional)
+
+Open a transcript and tap **Ask a question**. The same model that writes
+summaries answers from the transcript, on the phone. Ask follow-up
+questions in the same chat; it answers in the language you ask in.
+
+- **Chats are saved** with the recording. The button shows how many there
+  are; tap it to go back into one or start a new one. Delete a chat with
+  the bin icon. Removing the recording from the phone removes its chats.
+- **It may not be great**, like the summaries. The model is told to use only
+  what the transcript says, but check anything that matters.
+- **Short recordings only, for now.** The model has to read the whole
+  transcript at once, which works up to about a quarter of an hour of talk.
+  A longer recording can be summarised but not asked about.
+- **The first answer is slow, the rest are quick.** The model reads the
+  transcript before the first answer. On a four-core computer that took
+  half a minute for four minutes of talk and three minutes for the longest
+  transcript it accepts; later answers in the same chat took a second or
+  two. Phones have not been measured.
+- **Memory.** About 3 GB for up to four minutes or so of talk, like a
+  summary, and about 4 GB for longer recordings. The model is freed when
+  you leave the chat.
+
 Good to know:
 
 - **Download speed.** Bluetooth carries roughly 15 to 60 KB/s depending on
@@ -182,7 +209,7 @@ Good to know:
   Wi-Fi, or asks first on mobile data, and keeps using the old one until
   the new one has arrived and been checked.
 - **Long jobs carry on in the background.** While the app downloads,
-  transcribes or summarises, Android shows a "pickpocket is working"
+  transcribes, summarises or answers, Android shows a "pickpocket is working"
   notification and lets it continue with the screen off or another app
   open. Swiping the app away from the recent apps list still stops it.
 - **Transcription speed.** On a four-core computer a minute of audio takes
@@ -262,6 +289,10 @@ src/pp_mp3.c     MP3 decoder (minimp3), compiled by hook/build.dart
 - **Summaries.** Qwen3 4B, run by llama.cpp through
   [llamadart](https://github.com/leehack/llamadart). A long transcript is
   cut into parts, notes are made on each, and the notes become the summary.
+- **Questions.** The same model is given the whole transcript, then the
+  chat. The transcript comes first and does not change, so the engine reads
+  it once per chat. Chats are saved beside the transcript as
+  `<name>.chats.json`.
 
 Not included, to keep the app simple: search.
 
@@ -278,7 +309,7 @@ Not included, to keep the app simple: search.
 - [llamadart](https://github.com/leehack/llamadart) (MIT),
   [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT) and
   [Qwen3 4B](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507) by Alibaba
-  Cloud (Apache-2.0), for summaries.
+  Cloud (Apache-2.0), for summaries and answers.
 - [minimp3](https://github.com/lieff/minimp3) (CC0),
   [universal_ble](https://github.com/Navideck/universal_ble) (BSD-3-Clause),
   [audioplayers](https://github.com/bluefireteam/audioplayers) (MIT).

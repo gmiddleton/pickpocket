@@ -22,6 +22,32 @@ first time; the service runs either way. Android 15 allows `dataSync` six
 hours a day. It compiles and the Dart side is tested; **whether it actually
 keeps a long transcription going on a phone has not been checked.**
 
+**Asking about a recording, 23 December 2026.** The owner asked for a local
+chat; it was built as questions about one recording, not a general chatbot
+(a 4B model is weak without a text in front of it, and good local chat apps
+exist). A transcript page has "Ask a question", which opens `AskPage`
+(`lib/ui/chat_page.dart`): the saved chats if there are any, otherwise a new
+chat. Chats are saved in `recordings/<date>/<name>.chats.json`, apart from
+the transcript so that transcribing again keeps them; each can be deleted,
+and removing the recording from the phone removes them. `lib/speech/chat.dart`
+gives the model the instructions and the whole transcript as the system
+message, then the chat; because that beginning never changes, llama.cpp
+reads the transcript once and each later question takes a second or two.
+The model stays loaded while the page is open (`AppState.closeChat` frees
+it, as does any other queued job) and questions run in the same queue as
+everything else. Answers stream into `Chat.answering` and can be stopped.
+A transcript of up to 4,000 characters gets a 4,096-token context (peak
+3.3 GB measured); a longer one gets 8,192 (peak 4.1 GB), which holds a
+transcript of up to 5,000 tokens: about 17,000 characters of English, less
+of Swedish. Longer transcripts are refused (`ChatTooLong`), over 25,000
+characters without loading the model. Measured on a 4-core x64 computer
+with `test/real_chat_test.dart`: first answer after 6 s for a 40-second
+conversation, 32 s for 3,800 characters, 170 s for 16,000 characters; later
+answers 1 to 2 s; correct answers in English and Swedish, and "It does not
+say" for something not in the transcript. **Never run on a phone.** The
+obvious next step is long recordings: find the relevant parts of the
+transcript for each question instead of giving the model all of it.
+
 **Summaries, 15 December 2026.** The owner asked for summaries, written on
 the phone, with a warning that a local model may not be great. A transcript
 page has a Summarise button; the summary is saved in the transcript's JSON
@@ -361,10 +387,12 @@ lib/
     transcriber.dart        isolate + sherpa-onnx pipeline
     transcript.dart         Transcript / Turn, JSON
     summariser.dart         on-device summaries (llamadart)
+    chat.dart               questions about a recording, same model
   ui/
     home_page.dart          device card, list, row menu, settings sheet
     setup_sheet.dart        pairing
     transcript_page.dart    transcript view, speaker rename, redo
+    chat_page.dart          saved chats and one chat about a recording
     deliver.dart            share sheet (mobile) / save dialog (desktop)
 src/pp_mp3.c, src/minimp3.h  MP3 decoder (minimp3.h is vendored, unmodified)
 hook/build.dart              compiles src/pp_mp3.c for the target platform
