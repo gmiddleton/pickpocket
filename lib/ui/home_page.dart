@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
@@ -275,7 +276,7 @@ class _ModelCard extends StatelessWidget {
       detail =
           '${wanted.name}, $megabytes MB, downloaded once. Wi-Fi is best. '
           'After that, transcription works offline and your recordings '
-          'never leave this phone.';
+          'never leave this device.';
     }
 
     return Card(
@@ -524,6 +525,48 @@ class _Row extends StatelessWidget {
   }
 }
 
+/// Shows the Pocket's session key, to type into pickpocket on another
+/// device. Pairing there instead would lock this device out.
+Future<void> _showKey(BuildContext context, String key) => showDialog<void>(
+  context: context,
+  builder: (context) => AlertDialog(
+    title: const Text('Use this Pocket on another device'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'In pickpocket on the other device, choose Set up, then "Use a '
+          'key from another device", and enter this key. Do not pair the '
+          'Pocket there: that would stop it working here.\n\n'
+          'The Pocket talks to one device at a time, so disconnect here '
+          'before connecting there. Anyone with this key and the Pocket '
+          'nearby can read its recordings.',
+        ),
+        const SizedBox(height: 16),
+        SelectableText(
+          key,
+          style: Theme.of(context).textTheme.titleMedium
+              ?.copyWith(fontFamily: 'monospace', letterSpacing: 1.5),
+        ),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () {
+          Clipboard.setData(ClipboardData(text: key));
+          Navigator.pop(context);
+        },
+        child: const Text('Copy'),
+      ),
+      FilledButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Done'),
+      ),
+    ],
+  ),
+);
+
 Future<bool> _confirm(
   BuildContext context,
   String title,
@@ -624,6 +667,12 @@ class _SettingsSheet extends StatelessWidget {
                     },
                     icon: const Icon(Icons.bluetooth_disabled),
                     label: const Text('Forget this Pocket'),
+                  ),
+                if (state.isSetUp)
+                  TextButton.icon(
+                    onPressed: () => _showKey(context, settings.sessionKey!),
+                    icon: const Icon(Icons.key_outlined),
+                    label: const Text('Use this Pocket on another device'),
                   ),
                 TextButton.icon(
                   onPressed: () => deliver(context, () async {

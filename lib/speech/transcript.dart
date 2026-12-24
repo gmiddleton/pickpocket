@@ -32,7 +32,7 @@ class Turn {
 
 /// Shown wherever a summary is shown.
 const String kSummaryWarning =
-    'Written by a small AI model on the phone, not by a person. It can miss '
+    'Written by a small AI model on this device, not by a person. It can miss '
     'things or get them wrong; check the transcript.';
 
 class Transcript {

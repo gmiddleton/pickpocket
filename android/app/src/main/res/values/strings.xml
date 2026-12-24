@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Pocket record button</string>
+    <string name="widget_description">Start or stop a recording on your Pocket.</string>
+    <string name="widget_record">● Record</string>
+    <string name="widget_stop">■ Stop</string>
+</resources>

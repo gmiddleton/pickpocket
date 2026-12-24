@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,7 +26,24 @@ Future<void> main() async {
   unawaited(state.loadModels());
   unawaited(state.loadSummaryModel());
   state.watchBluetooth(BleLink.switchedOff);
+  if (Platform.isAndroid) _listenToWidget(state);
   runApp(PickpocketApp(state: state));
+}
+
+/// The home-screen widget's Record and Stop buttons open the app and say
+/// which was tapped: once at the start, and again if the app is open.
+void _listenToWidget(AppState state) {
+  const channel = MethodChannel('pickpocket/widget');
+  void act(Object? action) {
+    if (action == 'record' || action == 'stop') {
+      state.fromWidget(start: action == 'record');
+    }
+  }
+
+  channel.setMethodCallHandler((call) async {
+    if (call.method == 'action') act(call.arguments);
+  });
+  channel.invokeMethod<String>('take').then(act).ignore();
 }
 
 class PickpocketApp extends StatelessWidget {

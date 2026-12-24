@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:universal_ble/universal_ble.dart';
@@ -64,9 +65,15 @@ class BleLink implements PocketLink {
     try {
       await UniversalBle.requestPermissions();
     } catch (_) {
-      throw const BluetoothUnavailable(
-        'pickpocket needs the Nearby devices permission to reach the '
-        'Pocket. Allow it in the phone\'s app settings.',
+      throw BluetoothUnavailable(
+        Platform.isMacOS
+            ? 'pickpocket needs Bluetooth to reach the Pocket. Allow it in '
+                  'System Settings, Privacy & Security, Bluetooth.'
+            : Platform.isWindows
+            ? 'pickpocket needs Bluetooth to reach the Pocket. Check that '
+                  'this computer has Bluetooth and that it is on.'
+            : 'pickpocket needs the Nearby devices permission to reach the '
+                  'Pocket. Allow it in the phone\'s app settings.',
       );
     }
     final state = await UniversalBle.getBluetoothAvailabilityState();

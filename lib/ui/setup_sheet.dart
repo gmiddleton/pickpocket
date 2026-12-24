@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
+import '../pocket/protocol.dart';
 
 /// First-run setup: reset the Pocket and let pickpocket give it a new key.
 Future<void> showSetup(BuildContext context, AppState state) =>
@@ -28,6 +29,66 @@ class _SetupState extends State<_Setup> {
     if (!mounted) return;
     setState(() => _pairing = false);
     if (ok) Navigator.pop(context);
+  }
+
+  /// For a Pocket already paired with pickpocket on another device: its key
+  /// is typed in here, so that both devices keep working.
+  Future<void> _useKey() async {
+    final controller = TextEditingController();
+    final key = await showDialog<String>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) {
+          final typed = controller.text.trim();
+          return AlertDialog(
+            title: const Text('Use a key from another device'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'If the Pocket is paired with pickpocket on another '
+                  'device, open Settings there, choose "Use this Pocket on '
+                  'another device" and enter the key it shows. Do not '
+                  'reset the Pocket.',
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: controller,
+                  autofocus: true,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  maxLength: 16,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: const InputDecoration(
+                    hintText: '16 letters and digits',
+                    border: OutlineInputBorder(),
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: isValidSessionKey(typed)
+                    ? () => Navigator.pop(context, typed)
+                    : null,
+                child: const Text('Use this key'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (key == null || !mounted) return;
+    widget.state.useSessionKey(key);
+    Navigator.pop(context);
+    // Says so itself if the Pocket is not found or refuses the key.
+    widget.state.connect();
   }
 
   @override
@@ -83,6 +144,10 @@ class _SetupState extends State<_Setup> {
                     )
                   : const Icon(Icons.bluetooth_searching),
               label: Text(_pairing ? 'Pairing…' : 'Pair'),
+            ),
+            TextButton(
+              onPressed: _pairing ? null : _useKey,
+              child: const Text('Use a key from another device'),
             ),
           ],
         ),

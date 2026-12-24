@@ -22,6 +22,45 @@ first time; the service runs either way. Android 15 allows `dataSync` six
 hours a day. It compiles and the Dart side is tested; **whether it actually
 keeps a long transcription going on a phone has not been checked.**
 
+**Mac and Windows are back, 23 December 2026.** The owner asked for both.
+`macos/` and `windows/` are the folders from the first commit; the Mac
+entitlements gained `network.client` (model downloads) and
+`files.downloads.read-write`. On both, `deliver` saves shared files in
+Downloads, there is no Wi-Fi transfer (Bluetooth only) and no keep-awake
+service. The workflow builds them after the APK (`macos` and `windows` jobs,
+which take the version from the `android` job) and adds
+`pickpocket-macos.zip` and `pickpocket-windows-x64.zip` to the release;
+neither is signed. **Neither has ever been run**; whether they build is
+recorded in the pull request that added them. Because a Pocket has one
+session key, Settings has "Use this Pocket on another device" (shows the
+key) and the setup sheet has "Use a key from another device"
+(`AppState.useSessionKey`). The words "on the phone" in the app became "on
+this device".
+
+**New Android package name, 24 December 2026.** Google's developer
+verification reaches all certified Android phones in 2027: an app installs
+the normal way only if its package name is registered in the Android
+Developer Console (otherwise the user needs the "advanced flow" in Developer
+options, or `adb install`). The owner opened a free limited-distribution
+account (no ID, up to 50 invited devices), which refused
+`org.pickpocket.pickpocket` because it had already been installed
+somewhere. The `applicationId` is therefore now
+`io.github.gmiddleton.pickpocket`; the namespace and Kotlin package kept the
+old name. The signing key is unchanged (SHA-256
+`3C:D5:A5:E1:…:18:7A:59:3B`, readable from any released APK). Versions up to
+1.2.0 do not update to this one: it installs beside them with empty storage.
+Whether the registration went through is not recorded here; ask the owner.
+
+**Home-screen widget, 23 December 2026.** The owner asked for a widget and
+chose a record button. `RecordWidget.kt` is an Android widget with Record
+and Stop; each opens `MainActivity` with an action, which reaches Dart over
+the `pickpocket/widget` channel (`take` at start, `action` while open) and
+ends in `AppState.fromWidget`: connect if need be, then start or stop.
+Opening the app was chosen over Bluetooth in the background because it
+reuses the connection code that works on the owner's phone and shows what
+happens. The widget does not show the recording state. **Never run on a
+phone.**
+
 **Asking about a recording, 23 December 2026.** The owner asked for a local
 chat; it was built as questions about one recording, not a general chatbot
 (a 4B model is weak without a text in front of it, and good local chat apps

@@ -320,6 +320,30 @@ void main() {
       },
     );
 
+    test('the widget connects first, then starts or stops', () async {
+      final state = app(
+        () =>
+            FakePocket(key: key)
+              ..add('2026-10-02', '20261002101010', fakeMp3(8000)),
+      );
+      await state.fromWidget(start: true);
+      expect(state.isConnected, isFalse);
+      expect(state.notices.single, contains('Set up'));
+      state.notices.clear();
+
+      state.useSessionKey(key);
+      await state.fromWidget(start: true);
+      expect(state.isConnected, isTrue);
+      expect(state.pocketRecording, isTrue);
+      expect(state.notices.single, 'The Pocket is recording.');
+      state.notices.clear();
+
+      // Already connected: the second tap goes straight to the Pocket.
+      await state.fromWidget(start: false);
+      expect(state.pocketRecording, isFalse);
+      expect(state.notices.single, 'The Pocket has stopped recording.');
+    });
+
     test('the stop button stops a recording, or says it could not', () async {
       late FakePocket pocket;
       final state = app(

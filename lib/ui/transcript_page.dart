@@ -440,12 +440,12 @@ Future<bool> confirmModelDownload(BuildContext context, AppState state) async {
     builder: (context) => AlertDialog(
       title: const Text('Download the summary model?'),
       content: Text(
-        'Summaries and answers to your questions are written on this phone '
-        'by a small AI model (${wanted.name}), so nothing leaves the phone. '
+        'Summaries and answers to your questions are written on this device '
+        'by a small AI model (${wanted.name}), so nothing leaves it. '
         'Because the model is small, what it writes may not be great: it '
         'can miss things or get them wrong.\n\n'
         'The model is a one-time download of $gigabytes GB; use Wi-Fi. It '
-        'needs a phone with 8 GB of memory or more. A short conversation '
+        'needs a device with 8 GB of memory or more. A short conversation '
         'takes a minute or so; an hour-long recording can take a quarter '
         'of an hour or more.',
       ),

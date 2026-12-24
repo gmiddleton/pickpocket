@@ -1,7 +1,7 @@
-# Tests pickpocket and builds the Android app.
+# Tests pickpocket and builds the Android, Mac and Windows apps.
 #
 # To publish a release: Actions tab, "build", Run workflow, and type a
-# version such as 1.0.1. That builds the signed APK, tags main as v1.0.1 and
+# version such as 1.0.1. That builds the signed APK, the Mac app and the Windows app, tags main as v1.0.1 and
 # publishes the release. Pushing a tag like v1.0.1 does the same.
 # Run it with the version left empty for a test build, kept for 14 days.
 name: build
@@ -39,6 +39,8 @@ jobs:
     # Attaching the APK to a release needs write access; nothing else does.
     permissions:
       contents: write
+    outputs:
+      name: ${{ steps.version.outputs.name }}
     steps:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
@@ -103,3 +105,74 @@ jobs:
           target_commitish: ${{ github.sha }}
           files: out/*
           generate_release_notes: true
+
+  # The Mac app, after the APK so that a release always has the APK. It is
+  # not signed with an Apple developer identity, so macOS asks before
+  # opening it the first time (see the README).
+  macos:
+    needs: android
+    # An Intel Mac: jobs for GitHub's Apple-silicon Macs were cancelled for
+    # lack of machines. The app is built for both kinds of Mac either way.
+    runs-on: macos-15-intel
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: flutter pub get
+      - name: Mac app
+        env:
+          name: ${{ needs.android.outputs.name }}
+        run: |
+          flutter build macos --release \
+            --build-number "$GITHUB_RUN_NUMBER" \
+            ${name:+--build-name "$name"} \
+            --dart-define "APP_VERSION=${name:-test build $GITHUB_RUN_NUMBER}"
+          mkdir out
+          ditto -c -k --keepParent build/macos/Build/Products/Release/pickpocket.app out/pickpocket-macos.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pickpocket-macos
+          retention-days: 14
+          path: out/*
+      - uses: softprops/action-gh-release@v2
+        if: needs.android.outputs.name != ''
+        with:
+          tag_name: v${{ needs.android.outputs.name }}
+          files: out/*
+
+  # The Windows app, as a folder in a zip: unzip it anywhere and run
+  # pickpocket.exe. It is not signed, so Windows warns the first time.
+  windows:
+    needs: android
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: flutter pub get
+      - name: Windows app
+        shell: pwsh
+        env:
+          name: ${{ needs.android.outputs.name }}
+        run: |
+          $shown = if ($env:name) { $env:name } else { "test build $env:GITHUB_RUN_NUMBER" }
+          $flags = @('--build-number', $env:GITHUB_RUN_NUMBER, '--dart-define', "APP_VERSION=$shown")
+          if ($env:name) { $flags += @('--build-name', $env:name) }
+          flutter build windows --release @flags
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          mkdir out
+          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath out/pickpocket-windows-x64.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pickpocket-windows
+          retention-days: 14
+          path: out/*
+      - uses: softprops/action-gh-release@v2
+        if: needs.android.outputs.name != ''
+        with:
+          tag_name: v${{ needs.android.outputs.name }}
+          files: out/*

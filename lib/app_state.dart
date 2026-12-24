@@ -170,6 +170,35 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// What the home-screen widget's Record and Stop buttons do: connect to
+  /// the Pocket if that has not been done, then start or stop a recording
+  /// and say how it went.
+  Future<void> fromWidget({required bool start}) async {
+    if (!isSetUp) {
+      _notice('Set up your Pocket first.');
+      return;
+    }
+    while (connection == Connection.searching ||
+        connection == Connection.connecting) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+    if (!isConnected && !await connect()) return;
+    final before = notices.length;
+    if (start) {
+      await startRecording();
+    } else {
+      await stopRecording();
+    }
+    // Either of them has said so itself if it did not work.
+    if (notices.length == before) {
+      _notice(
+        start
+            ? 'The Pocket is recording.'
+            : 'The Pocket has stopped recording.',
+      );
+    }
+  }
+
   /// Whether [item] is the recording the Pocket is making right now. It
   /// cannot be fetched or deleted until the recording stops.
   bool beingRecorded(Item item) {
@@ -222,7 +251,8 @@ class AppState extends ChangeNotifier {
 
   // ── Connecting ─────────────────────────────────────────────────────────
 
-  /// Saves a known session key. The app has no screen for this; tests use it.
+  /// Saves a session key that another device paired the Pocket with, so
+  /// that both can use it (one at a time).
   void useSessionKey(String key) {
     settings.sessionKey = key;
     store.saveSettings();
@@ -290,7 +320,9 @@ class AppState extends ChangeNotifier {
                           'the light blue, press the side button three times '
                           'quickly, then hold it until the red blinking '
                           'stops.'
-                    : 'The Pocket refused the session key.')
+                    : 'The Pocket refused the session key. If the key came '
+                          'from another device, check it: forget this '
+                          'Pocket in Settings and set it up again.')
               : 'The Pocket did not answer. Try again.',
         );
         return false;
