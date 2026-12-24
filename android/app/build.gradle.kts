@@ -15,8 +15,12 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "org.pickpocket.pickpocket"
+        // The name Android knows the app by. It changed from
+        // org.pickpocket.pickpocket in December 2026, because a free Android
+        // Developer Console account can only register a name that has never
+        // been installed anywhere. The code's own package (namespace, above)
+        // kept the old name.
+        applicationId = "io.github.gmiddleton.pickpocket"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

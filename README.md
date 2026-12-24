@@ -112,6 +112,15 @@ recordings, the speech model and the pairing. All versions are on the
 
 It needs a 64-bit Android phone; Wi-Fi transfer needs Android 10 or newer.
 
+**Coming from version 1.2.0 or older?** The app's Android name changed (to
+`io.github.gmiddleton.pickpocket`), so the new version installs as a second
+app next to the old one and starts empty: the models download again, and
+recordings and transcripts saved in the old app stay there. Recordings still
+on the Pocket can be fetched again. To keep the pairing, open the new app's
+Set up and choose **Use a key from another device**; the old app cannot show
+its key, so if that is not possible, reset the Pocket and pair it in the new
+app. Then uninstall the old app.
+
 ### On a Mac (untested)
 
 There is a Mac build of the same app. **It has never been run on a Mac**,

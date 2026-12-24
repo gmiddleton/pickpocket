@@ -37,6 +37,20 @@ key) and the setup sheet has "Use a key from another device"
 (`AppState.useSessionKey`). The words "on the phone" in the app became "on
 this device".
 
+**New Android package name, 24 December 2026.** Google's developer
+verification reaches all certified Android phones in 2027: an app installs
+the normal way only if its package name is registered in the Android
+Developer Console (otherwise the user needs the "advanced flow" in Developer
+options, or `adb install`). The owner opened a free limited-distribution
+account (no ID, up to 50 invited devices), which refused
+`org.pickpocket.pickpocket` because it had already been installed
+somewhere. The `applicationId` is therefore now
+`io.github.gmiddleton.pickpocket`; the namespace and Kotlin package kept the
+old name. The signing key is unchanged (SHA-256
+`3C:D5:A5:E1:…:18:7A:59:3B`, readable from any released APK). Versions up to
+1.2.0 do not update to this one: it installs beside them with empty storage.
+Whether the registration went through is not recorded here; ask the owner.
+
 **Home-screen widget, 23 December 2026.** The owner asked for a widget and
 chose a record button. `RecordWidget.kt` is an Android widget with Record
 and Stop; each opens `MainActivity` with an action, which reaches Dart over
