@@ -98,7 +98,7 @@ jobs:
           name: pickpocket-android
           retention-days: 14
           path: out/*
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         if: steps.version.outputs.name != ''
         with:
           tag_name: v${{ steps.version.outputs.name }}
@@ -136,7 +136,7 @@ jobs:
           name: pickpocket-macos
           retention-days: 14
           path: out/*
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         if: needs.android.outputs.name != ''
         with:
           tag_name: v${{ needs.android.outputs.name }}
@@ -171,7 +171,7 @@ jobs:
           name: pickpocket-windows
           retention-days: 14
           path: out/*
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         if: needs.android.outputs.name != ''
         with:
           tag_name: v${{ needs.android.outputs.name }}
